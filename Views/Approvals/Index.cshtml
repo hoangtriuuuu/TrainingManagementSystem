@@ -1,0 +1,234 @@
+@{ ViewData["Title"] = "Duyệt yêu cầu"; }
+@{
+    var pending = ViewBag.PendingApprovals as List<TrainingManagementSystem.Models.ApprovalRequest> ?? new();
+    var all = ViewBag.AllApprovals as List<TrainingManagementSystem.Models.ApprovalRequest> ?? new();
+    var store = TrainingManagementSystem.Data.InMemoryDataStore.Instance;
+    var cu = ViewData["CurrentUser"] as TrainingManagementSystem.Models.User;
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-circle-check me-2 text-primary"></i>Duyệt yêu cầu</h1>
+        <p class="page-subtitle">Xử lý các yêu cầu phê duyệt khóa học và đăng ký học</p>
+    </div>
+</div>
+
+@if (pending.Any())
+{
+    <div class="card mb-4 border-warning">
+        <div class="card-header bg-warning-subtle fw-600">
+            <i class="fa-solid fa-bell text-warning me-2"></i>Yêu cầu chờ xử lý (<span class="badge bg-warning text-dark">@pending.Count</span>)
+        </div>
+        <div class="card-body p-0">
+            @foreach (var req in pending)
+            {
+                var requester = store.Users.FirstOrDefault(u => u.Id == req.RequestedByUserId);
+                var courseLink = store.Courses.FirstOrDefault(c => c.Id == req.ReferenceId);
+                <div class="p-4 border-bottom">
+                    <div class="row align-items-center g-3">
+                        <div class="col-md-8">
+                            <div class="d-flex align-items-start gap-3">
+                                <div class="mt-1">
+                                    @if (req.Type == ApprovalType.CourseApproval)
+                                    { <span class="badge bg-primary"><i class="fa-solid fa-book me-1"></i>Khóa học</span> }
+                                    else
+                                    { <span class="badge bg-info"><i class="fa-solid fa-user-plus me-1"></i>Đăng ký học</span> }
+                                </div>
+                                <div>
+                                    <div class="fw-600">@req.ReferenceTitle</div>
+                                    <div class="text-sm text-muted">
+                                        <i class="fa-solid fa-user me-1"></i>@(requester?.FullName ?? "N/A")
+                                        &nbsp;·&nbsp;<i class="fa-regular fa-clock me-1"></i>@req.RequestedAt.ToString("dd/MM/yyyy HH:mm")
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4 d-flex gap-2 justify-content-md-end">
+                            @if (req.Type == ApprovalType.CourseApproval && (cu?.Role == UserRole.Admin || cu?.Role == UserRole.HRManager))
+                            {
+                                <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#approveCourseModal"
+                                        data-id="@req.Id" data-title="@req.ReferenceTitle">
+                                    <i class="fa-solid fa-check me-1"></i>Duyệt
+                                </button>
+                                <button class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectCourseModal"
+                                        data-id="@req.Id" data-title="@req.ReferenceTitle">
+                                    <i class="fa-solid fa-xmark me-1"></i>Từ chối
+                                </button>
+                                @if (courseLink != null)
+                                {
+                                    <a asp-controller="Courses" asp-action="Details" asp-route-id="@courseLink.Id" class="btn btn-outline-secondary btn-sm">
+                                        <i class="fa-solid fa-eye me-1"></i>Xem
+                                    </a>
+                                }
+                            }
+                            @if (req.Type == ApprovalType.EnrollmentApproval)
+                            {
+                                <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#approveEnrollModal"
+                                        data-id="@req.Id" data-title="@req.ReferenceTitle">
+                                    <i class="fa-solid fa-check me-1"></i>Duyệt
+                                </button>
+                                <button class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectEnrollModal"
+                                        data-id="@req.Id">
+                                    <i class="fa-solid fa-xmark me-1"></i>Từ chối
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <div class="alert alert-success d-flex align-items-center gap-2 mb-4">
+        <i class="fa-solid fa-circle-check fs-5"></i>
+        <div>Không có yêu cầu nào cần xử lý. Tất cả đã được giải quyết!</div>
+    </div>
+}
+
+<!-- Lịch sử duyệt -->
+<div class="card">
+    <div class="card-header fw-600"><i class="fa-solid fa-history me-2 text-primary"></i>Lịch sử duyệt</div>
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Loại</th>
+                    <th>Tiêu đề</th>
+                    <th>Người yêu cầu</th>
+                    <th>Ngày yêu cầu</th>
+                    <th>Ngày xử lý</th>
+                    <th>Xử lý bởi</th>
+                    <th>Kết quả</th>
+                    <th>Ghi chú</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var req in all)
+                {
+                    var requester = store.Users.FirstOrDefault(u => u.Id == req.RequestedByUserId);
+                    var processor = req.ProcessedByUserId.HasValue ? store.Users.FirstOrDefault(u => u.Id == req.ProcessedByUserId.Value)?.FullName : "–";
+                    <tr>
+                        <td>
+                            @if (req.Type == ApprovalType.CourseApproval)
+                            { <span class="badge bg-primary badge-sm">Khóa học</span> }
+                            else
+                            { <span class="badge bg-info badge-sm">Đăng ký</span> }
+                        </td>
+                        <td class="text-sm fw-500">@req.ReferenceTitle</td>
+                        <td class="text-sm">@(requester?.FullName ?? "N/A")</td>
+                        <td class="text-xs text-muted">@req.RequestedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td class="text-xs text-muted">@(req.ProcessedAt.HasValue ? req.ProcessedAt.Value.ToString("dd/MM/yyyy") : "–")</td>
+                        <td class="text-sm">@processor</td>
+                        <td><span class="badge bg-@StatusHelper.ApprovalStatusBadge(req.Status)">@StatusHelper.ApprovalStatusLabel(req.Status)</span></td>
+                        <td class="text-xs text-muted" style="max-width:200px">
+                            @if (!string.IsNullOrEmpty(req.Comment))
+                            { <span data-bs-toggle="tooltip" title="@req.Comment">@(req.Comment.Length > 40 ? req.Comment[..40] + "..." : req.Comment)</span> }
+                            else { <span>–</span> }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Approve Course Modal -->
+<div class="modal fade" id="approveCourseModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <form asp-controller="Approvals" asp-action="ProcessCourseApproval" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="approvalId" id="approveCourseId" />
+            <input type="hidden" name="approved" value="true" />
+            <div class="modal-header"><h5 class="modal-title"><i class="fa-solid fa-circle-check text-success me-2"></i>Duyệt khóa học</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <p class="text-sm">Bạn sắp duyệt: <strong id="approveCourseTitle"></strong></p>
+                <label class="form-label">Ghi chú (tùy chọn)</label>
+                <textarea class="form-control" name="comment" rows="3" placeholder="Nhập ghi chú hoặc nhận xét..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-check me-1"></i>Xác nhận duyệt</button>
+            </div>
+        </form>
+    </div></div>
+</div>
+
+<!-- Reject Course Modal -->
+<div class="modal fade" id="rejectCourseModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <form asp-controller="Approvals" asp-action="ProcessCourseApproval" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="approvalId" id="rejectCourseId" />
+            <input type="hidden" name="approved" value="false" />
+            <div class="modal-header"><h5 class="modal-title text-danger"><i class="fa-solid fa-circle-xmark me-2"></i>Từ chối khóa học</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <p class="text-sm">Bạn sắp từ chối: <strong id="rejectCourseTitle"></strong></p>
+                <label class="form-label">Lý do từ chối <span class="text-danger">*</span></label>
+                <textarea class="form-control" name="comment" rows="3" required placeholder="Nhập lý do từ chối để người tạo biết cần sửa gì..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-danger btn-sm"><i class="fa-solid fa-xmark me-1"></i>Xác nhận từ chối</button>
+            </div>
+        </form>
+    </div></div>
+</div>
+
+<!-- Approve Enrollment Modal -->
+<div class="modal fade" id="approveEnrollModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <form asp-controller="Approvals" asp-action="ProcessEnrollmentApproval" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="approvalId" id="approveEnrollId" />
+            <input type="hidden" name="approved" value="true" />
+            <div class="modal-header"><h5 class="modal-title"><i class="fa-solid fa-user-check text-success me-2"></i>Duyệt đăng ký học</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <p class="text-sm">Bạn sắp duyệt: <strong id="approveEnrollTitle"></strong></p>
+                <p class="text-xs text-muted">Học viên sẽ được thêm vào danh sách lớp học sau khi duyệt.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-check me-1"></i>Xác nhận duyệt</button>
+            </div>
+        </form>
+    </div></div>
+</div>
+
+<!-- Reject Enrollment Modal -->
+<div class="modal fade" id="rejectEnrollModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <form asp-controller="Approvals" asp-action="ProcessEnrollmentApproval" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="approvalId" id="rejectEnrollId" />
+            <input type="hidden" name="approved" value="false" />
+            <div class="modal-header"><h5 class="modal-title text-danger"><i class="fa-solid fa-user-xmark me-2"></i>Từ chối đăng ký</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <label class="form-label">Lý do từ chối <span class="text-danger">*</span></label>
+                <textarea class="form-control" name="reason" rows="3" required placeholder="Nhập lý do từ chối..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-danger btn-sm"><i class="fa-solid fa-xmark me-1"></i>Từ chối</button>
+            </div>
+        </form>
+    </div></div>
+</div>
+
+@section Scripts {
+<script>
+['approveCourseModal','rejectCourseModal','approveEnrollModal','rejectEnrollModal'].forEach(id => {
+    document.getElementById(id)?.addEventListener('show.bs.modal', function(e) {
+        const t = e.relatedTarget;
+        const approvalId = t.dataset.id;
+        const title = t.dataset.title || '';
+        if (this.id === 'approveCourseModal') { document.getElementById('approveCourseId').value = approvalId; document.getElementById('approveCourseTitle').textContent = title; }
+        if (this.id === 'rejectCourseModal') { document.getElementById('rejectCourseId').value = approvalId; document.getElementById('rejectCourseTitle').textContent = title; }
+        if (this.id === 'approveEnrollModal') { document.getElementById('approveEnrollId').value = approvalId; document.getElementById('approveEnrollTitle').textContent = title; }
+        if (this.id === 'rejectEnrollModal') { document.getElementById('rejectEnrollId').value = approvalId; }
+    });
+});
+document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
+</script>
+}

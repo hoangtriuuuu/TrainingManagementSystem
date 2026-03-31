@@ -1,0 +1,104 @@
+@model CertificateViewModel
+@{ ViewData["Title"] = "Chứng chỉ - " + Model.Course.Title; }
+
+<div class="page-header d-print-none">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-certificate me-2 text-warning"></i>Chứng chỉ hoàn thành</h1>
+        <p class="page-subtitle">@Model.Course.Title</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="Certificates" asp-action="Verify" asp-route-code="@Model.Certificate.VerificationCode" class="btn btn-outline-success btn-sm">
+            <i class="fa-solid fa-shield-check me-1"></i>Xác minh
+        </a>
+        <button onclick="window.print()" class="btn btn-outline-primary btn-sm">
+            <i class="fa-solid fa-print me-1"></i>In chứng chỉ
+        </button>
+        <a asp-controller="Certificates" asp-action="Index" class="btn btn-outline-secondary btn-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i>Quay lại
+        </a>
+    </div>
+</div>
+
+<div class="certificate-container">
+    <!-- Header -->
+    <div class="certificate-logo-area">
+        <div class="cert-org-logo"><i class="fa-solid fa-graduation-cap"></i></div>
+        <div>
+            <div style="font-family:'Sora',sans-serif;font-size:1.4rem;font-weight:700;color:#1e3a5f">CÔNG TY CỔ PHẦN TRAINSYS</div>
+            <div style="font-size:0.75rem;color:#64748b;letter-spacing:0.08em">BAN ĐÀO TẠO VÀ PHÁT TRIỂN NHÂN LỰC</div>
+        </div>
+    </div>
+
+    <!-- Title -->
+    <div class="certificate-title">CHỨNG CHỈ HOÀN THÀNH</div>
+    <div class="certificate-subtitle">Certificate of Completion</div>
+
+    <!-- Body -->
+    <div class="text-center mb-4">
+        <p style="color:#475569;font-size:0.9rem;margin-bottom:0.5rem">Trân trọng chứng nhận</p>
+        <div class="cert-recipient-name">@Model.Recipient.FullName</div>
+    </div>
+
+    <div class="text-center mb-1" style="color:#475569;font-size:0.9rem">đã hoàn thành xuất sắc khóa học</div>
+    <div class="cert-course-name">@Model.Course.Title</div>
+
+    <div style="text-align:center;color:#64748b;font-size:0.85rem;margin-bottom:1.5rem">
+        Hình thức: @StatusHelper.FormatLabel(Model.Course.Format) &nbsp;·&nbsp;
+        Thời lượng: @Model.Course.DurationHours giờ &nbsp;·&nbsp;
+        Cấp độ: @StatusHelper.LevelLabel(Model.Course.Level)
+    </div>
+
+    <!-- Meta info -->
+    <div class="cert-meta">
+        <div class="cert-meta-item">
+            <div class="cert-meta-label">Điểm đạt được</div>
+            <div class="cert-meta-value" style="font-size:1.4rem;font-family:'Sora',sans-serif;color:#2563EB">@Model.Certificate.FinalScore.ToString("F1")%</div>
+        </div>
+        <div class="cert-meta-item">
+            <div class="cert-meta-label">Ngày cấp</div>
+            <div class="cert-meta-value">@Model.Certificate.IssuedAt.ToString("dd/MM/yyyy")</div>
+        </div>
+        <div class="cert-meta-item">
+            <div class="cert-meta-label">Lớp học</div>
+            <div class="cert-meta-value">@Model.Batch.ClassName</div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="cert-footer">
+        <div class="text-center">
+            <div class="cert-seal">
+                <i class="fa-solid fa-shield-halved"></i>
+                <div>ĐÃ XÁC<br/>NHẬN</div>
+            </div>
+        </div>
+        <div class="text-center">
+            <div style="font-size:0.75rem;color:#94a3b8;margin-bottom:0.5rem">Mã chứng chỉ</div>
+            <div style="font-family:monospace;font-size:0.8rem;font-weight:700;color:#1e3a5f;letter-spacing:0.05em">@Model.Certificate.CertificateCode</div>
+            <div style="font-size:0.7rem;color:#94a3b8;margin-top:0.25rem">Mã xác minh: <code style="font-size:0.7rem">@Model.Certificate.VerificationCode</code></div>
+            <div class="verify-badge mt-2">
+                <i class="fa-solid fa-circle-check"></i>
+                <span>Đã được xác minh</span>
+            </div>
+        </div>
+        <div class="text-center">
+            <div style="border-top:1px solid #1e3a5f;padding-top:0.5rem;width:160px;margin:0 auto">
+                <div style="font-weight:700;font-size:0.85rem;color:#1e3a5f">@Model.IssuerName</div>
+                <div style="font-size:0.7rem;color:#64748b">Trưởng ban Đào tạo</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Watermark pattern -->
+    <div style="position:absolute;inset:0;background:repeating-linear-gradient(45deg,transparent,transparent 40px,rgba(37,99,235,0.015) 40px,rgba(37,99,235,0.015) 80px);border-radius:0.5rem;pointer-events:none"></div>
+</div>
+
+<div class="text-center mt-3 d-print-none">
+    <small class="text-muted">
+        <i class="fa-solid fa-shield-check text-success me-1"></i>
+        Để xác minh tính hợp lệ của chứng chỉ, truy cập:
+        <a asp-controller="Certificates" asp-action="Verify" asp-route-code="@Model.Certificate.VerificationCode" class="text-primary">
+            /Certificates/Verify?code=@Model.Certificate.VerificationCode
+        </a>
+    </small>
+</div>

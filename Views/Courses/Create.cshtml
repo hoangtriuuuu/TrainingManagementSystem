@@ -1,0 +1,201 @@
+@model CourseFormViewModel
+@{
+    bool isCreate = Model.Id == 0;
+    ViewData["Title"] = isCreate ? "Tạo khóa học mới" : "Chỉnh sửa khóa học";
+    ViewData["BreadcrumbParent"] = "Khóa học";
+    ViewData["BreadcrumbParentUrl"] = "/Courses";
+    string formAction = isCreate ? "Create" : "Edit";
+    string iconClass = isCreate ? "fa-plus" : "fa-pen";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid @iconClass me-2 text-primary"></i>@ViewData["Title"]</h1>
+        <p class="page-subtitle">Điền đầy đủ thông tin để tạo khóa học chất lượng</p>
+    </div>
+</div>
+
+<form action="/Courses/@formAction" method="post" id="courseForm">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="form-section">
+                <div class="form-section-title"><i class="fa-solid fa-circle-info"></i> Thông tin cơ bản</div>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label asp-for="Title" class="form-label">Tên khóa học <span class="text-danger">*</span></label>
+                        <input asp-for="Title" class="form-control" placeholder="Nhập tên khóa học..." />
+                        <span asp-validation-for="Title" class="text-danger text-xs"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Description" class="form-label">Mô tả <span class="text-danger">*</span></label>
+                        <textarea asp-for="Description" class="form-control" rows="3" placeholder="Mô tả nội dung và giá trị của khóa học..."></textarea>
+                        <span asp-validation-for="Description" class="text-danger text-xs"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Objectives" class="form-label">Mục tiêu học tập</label>
+                        <textarea asp-for="Objectives" class="form-control" rows="2" placeholder="Người học sẽ đạt được gì sau khóa học..."></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title"><i class="fa-solid fa-sliders"></i> Cài đặt khóa học</div>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Hình thức</label>
+                        <select name="Format" class="form-select">
+                            <option value="Online" selected="@(Model.Format == CourseFormat.Online)">Trực tuyến</option>
+                            <option value="Offline" selected="@(Model.Format == CourseFormat.Offline)">Trực tiếp</option>
+                            <option value="Hybrid" selected="@(Model.Format == CourseFormat.Hybrid)">Kết hợp</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Cấp độ</label>
+                        <select name="Level" class="form-select">
+                            <option value="Basic" selected="@(Model.Level == CourseLevel.Basic)">Cơ bản</option>
+                            <option value="Intermediate" selected="@(Model.Level == CourseLevel.Intermediate)">Trung cấp</option>
+                            <option value="Advanced" selected="@(Model.Level == CourseLevel.Advanced)">Nâng cao</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="DurationHours" class="form-label">Thời lượng (giờ)</label>
+                        <input asp-for="DurationHours" class="form-control" type="number" min="1" max="1000" />
+                        <span asp-validation-for="DurationHours" class="text-danger text-xs"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="PassScore" class="form-label">Điểm đạt (%)</label>
+                        <input asp-for="PassScore" class="form-control" type="number" min="0" max="100" step="0.5" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Điều kiện tiên quyết</label>
+                        <select name="PrerequisiteCourseId" class="form-select">
+                            <option value="">Không có</option>
+                            @foreach (var c in Model.AvailableCourses)
+                            {
+                                <option value="@c.Id" selected="@(Model.PrerequisiteCourseId == c.Id)">@c.Title</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-flex flex-column justify-content-end gap-2 pb-1">
+                        <div class="form-check">
+                            <input asp-for="HasCertificate" class="form-check-input" type="checkbox" />
+                            <label asp-for="HasCertificate" class="form-check-label">Cấp chứng chỉ khi hoàn thành</label>
+                        </div>
+                        <div class="form-check">
+                            <input asp-for="RequiresSupervisorApproval" class="form-check-input" type="checkbox" />
+                            <label asp-for="RequiresSupervisorApproval" class="form-check-label">Yêu cầu duyệt từ quản lý</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title d-flex align-items-center justify-content-between">
+                    <span><i class="fa-solid fa-list"></i> Nội dung khóa học</span>
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="addModule()">
+                        <i class="fa-solid fa-plus me-1"></i>Thêm module
+                    </button>
+                </div>
+                <p class="text-xs text-muted mb-3"><i class="fa-solid fa-circle-info me-1"></i>Mỗi khóa học phải có ít nhất 1 module và mỗi module phải có ít nhất 1 bài học.</p>
+                <div id="modules-container">
+                    @{ int mi = 0; }
+                    @foreach (var mod in Model.Modules)
+                    {
+                        <div class="module-block card mb-3">
+                            <div class="card-header d-flex align-items-center justify-content-between">
+                                <span class="fw-600"><i class="fa-solid fa-folder me-2 text-primary"></i>Module @(mi + 1)</span>
+                                <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeModule(this)"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                            <div class="card-body">
+                                <div class="row g-3 mb-3">
+                                    <div class="col-12">
+                                        <label class="form-label">Tên module <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control" name="Modules[@mi].Title" value="@mod.Title" required placeholder="Nhập tên module..." />
+                                        <input type="hidden" name="Modules[@mi].Id" value="@mod.Id" />
+                                        <input type="hidden" name="Modules[@mi].Order" value="@(mi + 1)" />
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">Mô tả</label>
+                                        <input type="text" class="form-control" name="Modules[@mi].Description" value="@mod.Description" placeholder="Mô tả ngắn..." />
+                                    </div>
+                                </div>
+                                <div class="lessons-container" id="lessons-@mi">
+                                    @{ int li = 0; }
+                                    @foreach (var lesson in mod.Lessons)
+                                    {
+                                        <div class="lesson-block bg-surface border rounded p-3 mb-2">
+                                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                                <span class="text-sm fw-600 text-primary">Bài @(li + 1)</span>
+                                                <button type="button" class="btn btn-xs btn-outline-danger" onclick="this.closest('.lesson-block').remove()"><i class="fa-solid fa-times"></i></button>
+                                            </div>
+                                            <div class="row g-2">
+                                                <div class="col-md-6">
+                                                    <input type="text" class="form-control form-control-sm" name="Modules[@mi].Lessons[@li].Title" value="@lesson.Title" placeholder="Tên bài học *" required />
+                                                    <input type="hidden" name="Modules[@mi].Lessons[@li].Id" value="@lesson.Id" />
+                                                    <input type="hidden" name="Modules[@mi].Lessons[@li].Order" value="@(li + 1)" />
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <input type="number" class="form-control form-control-sm" name="Modules[@mi].Lessons[@li].DurationMinutes" value="@lesson.DurationMinutes" placeholder="Phút" min="1" />
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <select class="form-select form-select-sm" name="Modules[@mi].Lessons[@li].IsMandatory">
+                                                        <option value="true" selected="@lesson.IsMandatory">Bắt buộc</option>
+                                                        <option value="false" selected="@(!lesson.IsMandatory)">Tùy chọn</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-12">
+                                                    <input type="text" class="form-control form-control-sm" name="Modules[@mi].Lessons[@li].Content" value="@lesson.Content" placeholder="Nội dung / mô tả bài học" />
+                                                </div>
+                                                <div class="col-12">
+                                                    <input type="text" class="form-control form-control-sm" name="Modules[@mi].Lessons[@li].VideoUrl" value="@lesson.VideoUrl" placeholder="Link video (YouTube, ...)" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                        li++;
+                                    }
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-primary mt-1" onclick="addLesson(@mi)">
+                                    <i class="fa-solid fa-plus me-1"></i>Thêm bài học
+                                </button>
+                            </div>
+                        </div>
+                        mi++;
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card sticky-top" style="top:80px">
+                <div class="card-header fw-600"><i class="fa-solid fa-save me-2 text-primary"></i>@(isCreate ? "Tạo khóa học" : "Lưu thay đổi")</div>
+                <div class="card-body">
+                    <div class="alert alert-info text-sm">
+                        <i class="fa-solid fa-circle-info me-2"></i>
+                        Khóa học sẽ được lưu ở trạng thái <strong>Bản nháp</strong>. Bạn có thể gửi duyệt sau.
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fa-solid fa-save me-2"></i>@(isCreate ? "Tạo khóa học" : "Lưu thay đổi")
+                        </button>
+                        <a asp-action="Index" class="btn btn-outline-secondary">Hủy</a>
+                    </div>
+                </div>
+                <div class="card-footer bg-transparent">
+                    <ul class="list-unstyled mb-0 text-xs text-muted">
+                        <li class="mb-1"><i class="fa-solid fa-check text-success me-1"></i>Phải có tên khóa học</li>
+                        <li class="mb-1"><i class="fa-solid fa-check text-success me-1"></i>Phải có ít nhất 1 module</li>
+                        <li class="mb-1"><i class="fa-solid fa-check text-success me-1"></i>Mỗi module cần ít nhất 1 bài học</li>
+                        <li><i class="fa-solid fa-check text-success me-1"></i>Điểm đạt từ 0–100%</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+@section Scripts {
+<script>
+var moduleCount = @Model.Modules.Count;
+</script>
+}

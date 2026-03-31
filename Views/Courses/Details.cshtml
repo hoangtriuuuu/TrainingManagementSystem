@@ -1,0 +1,239 @@
+@model CourseDetailViewModel
+@{ ViewData["Title"] = Model.Course.Title; ViewData["BreadcrumbParent"] = "Khóa học"; ViewData["BreadcrumbParentUrl"] = "/Courses"; }
+
+<div class="page-header">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <code class="text-muted text-xs">@Model.Course.Code</code>
+            <span class="badge bg-@StatusHelper.CourseStatusBadge(Model.Course.Status)">@StatusHelper.CourseStatusLabel(Model.Course.Status)</span>
+            <span class="badge bg-@StatusHelper.LevelBadge(Model.Course.Level)">@StatusHelper.LevelLabel(Model.Course.Level)</span>
+            <span class="badge bg-secondary">@StatusHelper.FormatLabel(Model.Course.Format)</span>
+        </div>
+        <h1 class="page-title">@Model.Course.Title</h1>
+        <p class="page-subtitle">Tạo bởi @Model.CreatedByName · @Model.Course.CreatedAt.ToString("dd/MM/yyyy")</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        @if (Model.CanEdit)
+        {
+            <a asp-action="Edit" asp-route-id="@Model.Course.Id" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-pen me-1"></i>Chỉnh sửa</a>
+        }
+        @if (Model.CanSubmitApproval)
+        {
+            <form asp-action="SubmitApproval" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Course.Id" />
+                <button class="btn btn-warning btn-sm" data-confirm="Gửi khóa học này đi duyệt?"><i class="fa-solid fa-paper-plane me-1"></i>Gửi duyệt</button>
+            </form>
+        }
+        @if (Model.CanPublish)
+        {
+            <form asp-action="Publish" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Course.Id" />
+                <button class="btn btn-success btn-sm" data-confirm="Phát hành khóa học này?"><i class="fa-solid fa-rocket me-1"></i>Phát hành</button>
+            </form>
+        }
+        @if (Model.CanCreateBatch)
+        {
+            <a asp-controller="Batches" asp-action="Create" asp-route-courseId="@Model.Course.Id" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i>Tạo lớp học</a>
+        }
+    </div>
+</div>
+
+@if (Model.Course.Status == CourseStatus.Rejected && !string.IsNullOrEmpty(Model.Course.RejectionReason))
+{
+    <div class="alert alert-danger"><i class="fa-solid fa-circle-xmark me-2"></i><strong>Lý do từ chối:</strong> @Model.Course.RejectionReason</div>
+}
+
+<!-- Workflow status bar -->
+<div class="card mb-3 p-3">
+    <div class="text-xs text-muted mb-2 fw-600 text-uppercase">Quy trình phê duyệt</div>
+    <div class="workflow-bar">
+        @{
+            var steps = new[] { ("Bản nháp", CourseStatus.Draft), ("Chờ duyệt", CourseStatus.PendingApproval), ("Đã duyệt", CourseStatus.Approved), ("Phát hành", CourseStatus.Published) };
+            var currentIdx = Model.Course.Status switch { CourseStatus.Draft => 0, CourseStatus.PendingApproval => 1, CourseStatus.Approved => 2, CourseStatus.Published => 3, CourseStatus.Rejected => -1, _ => 0 };
+            bool isRejected = Model.Course.Status == CourseStatus.Rejected;
+        }
+        @for (int i = 0; i < steps.Length; i++)
+        {
+            var (label, _) = steps[i];
+            string dotClass = isRejected && i == 1 ? "rejected" : (i < currentIdx ? "done" : (i == currentIdx ? "current" : ""));
+            string connClass = i > 0 && i <= currentIdx && !isRejected ? "done" : "";
+            if (i > 0) { <div class="workflow-connector @connClass"></div> }
+            <div class="workflow-step">
+                <div class="workflow-step-content">
+                    <div class="workflow-dot @dotClass">
+                        @if (i < currentIdx && !isRejected) { <i class="fa-solid fa-check" style="font-size:0.7rem"></i> }
+                        else if (isRejected && i == 1) { <i class="fa-solid fa-xmark" style="font-size:0.7rem"></i> }
+                        else { @(i + 1) }
+                    </div>
+                    <div class="workflow-label">@label</div>
+                </div>
+            </div>
+        }
+        @if (isRejected)
+        {
+            <div class="workflow-connector"></div>
+            <div class="workflow-step">
+                <div class="workflow-step-content">
+                    <div class="workflow-dot rejected"><i class="fa-solid fa-ban" style="font-size:0.7rem"></i></div>
+                    <div class="workflow-label">Từ chối</div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <!-- Course info -->
+        <div class="card mb-3">
+            <div class="card-header"><i class="fa-solid fa-circle-info me-2 text-primary"></i>Thông tin khóa học</div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="text-xs text-muted fw-600 text-uppercase mb-1">Mô tả</div>
+                        <p class="text-sm mb-0">@Model.Course.Description</p>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-xs text-muted fw-600 text-uppercase mb-1">Mục tiêu</div>
+                        <p class="text-sm mb-0">@Model.Course.Objectives</p>
+                    </div>
+                    <div class="col-6 col-md-3"><div class="text-xs text-muted">Thời lượng</div><div class="fw-600">@Model.Course.DurationHours giờ</div></div>
+                    <div class="col-6 col-md-3"><div class="text-xs text-muted">Điểm đạt</div><div class="fw-600">@Model.Course.PassScore%</div></div>
+                    <div class="col-6 col-md-3"><div class="text-xs text-muted">Chứng chỉ</div><div class="fw-600">@(Model.Course.HasCertificate ? "Có" : "Không")</div></div>
+                    <div class="col-6 col-md-3"><div class="text-xs text-muted">Duyệt quản lý</div><div class="fw-600">@(Model.Course.RequiresSupervisorApproval ? "Bắt buộc" : "Không cần")</div></div>
+                    @if (Model.PrerequisiteTitle != null)
+                    {
+                        <div class="col-12"><div class="text-xs text-muted">Điều kiện tiên quyết</div><div class="fw-600">@Model.PrerequisiteTitle</div></div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Modules -->
+        <div class="card mb-3">
+            <div class="card-header"><i class="fa-solid fa-list me-2 text-primary"></i>Nội dung khóa học (@Model.Course.Modules.Count module)</div>
+            <div class="card-body p-0">
+                @if (!Model.Course.Modules.Any())
+                {
+                    <div class="empty-state py-4"><div class="empty-state-icon"><i class="fa-solid fa-folder-open"></i></div><p>Chưa có module nào</p></div>
+                }
+                else
+                {
+                    <div class="accordion accordion-flush" id="modulesAccordion">
+                        @foreach (var mod in Model.Course.Modules.OrderBy(m => m.Order))
+                        {
+                            <div class="accordion-item border-0 border-bottom">
+                                <h2 class="accordion-header">
+                                    <button class="accordion-button collapsed py-3" type="button" data-bs-toggle="collapse" data-bs-target="#mod-@mod.Id">
+                                        <span class="badge bg-primary me-2">@mod.Order</span>
+                                        <span class="fw-600">@mod.Title</span>
+                                        <span class="text-muted text-xs ms-2">(@mod.Lessons.Count bài)</span>
+                                    </button>
+                                </h2>
+                                <div id="mod-@mod.Id" class="accordion-collapse collapse">
+                                    <div class="accordion-body p-0">
+                                        @foreach (var lesson in mod.Lessons.OrderBy(l => l.Order))
+                                        {
+                                            <div class="d-flex align-items-center gap-3 px-4 py-2 border-bottom bg-surface">
+                                                <i class="fa-solid fa-play-circle text-primary" style="font-size:0.85rem"></i>
+                                                <div class="flex-grow-1">
+                                                    <div class="text-sm">@lesson.Title @if (!lesson.IsMandatory) { <span class="text-muted text-xs">(Tùy chọn)</span> }</div>
+                                                    @if (!string.IsNullOrEmpty(lesson.VideoUrl))
+                                                    { <div class="text-xs text-muted"><i class="fa-brands fa-youtube me-1"></i>Video</div> }
+                                                </div>
+                                                <div class="text-xs text-muted">@lesson.DurationMinutes phút</div>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Quiz info -->
+        @if (Model.Course.Quizzes.Any())
+        {
+            <div class="card mb-3">
+                <div class="card-header"><i class="fa-solid fa-clipboard-question me-2 text-primary"></i>Bài kiểm tra</div>
+                <div class="card-body p-0">
+                    @foreach (var quiz in Model.Course.Quizzes)
+                    {
+                        <div class="d-flex align-items-center gap-3 p-3 border-bottom">
+                            <i class="fa-solid fa-file-alt text-warning" style="font-size:1.25rem"></i>
+                            <div class="flex-grow-1">
+                                <div class="fw-600 text-sm">@quiz.Title</div>
+                                <div class="text-xs text-muted">@quiz.Questions.Count câu · @quiz.TimeLimitMinutes phút · Điểm đạt: @quiz.PassScore% · Làm lại tối đa: @quiz.MaxAttempts lần</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-4">
+        <!-- Batches -->
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-chalkboard-user me-2 text-primary"></i>Lớp học (@Model.Batches.Count)</span>
+                @if (Model.CanCreateBatch)
+                { <a asp-controller="Batches" asp-action="Create" asp-route-courseId="@Model.Course.Id" class="btn btn-xs btn-primary"><i class="fa-solid fa-plus"></i></a> }
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.Batches.Any())
+                {
+                    <div class="empty-state py-4"><div class="empty-state-icon"><i class="fa-solid fa-school"></i></div><p class="text-sm">Chưa có lớp học</p></div>
+                }
+                else
+                {
+                    <div class="list-group list-group-flush">
+                        @foreach (var b in Model.Batches.OrderByDescending(b => b.CreatedAt))
+                        {
+                            <a asp-controller="Batches" asp-action="Details" asp-route-id="@b.Id" class="list-group-item list-group-item-action py-3">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <div class="text-sm fw-600">@b.ClassName</div>
+                                        <div class="text-xs text-muted">@b.StartDate.ToString("dd/MM/yyyy")</div>
+                                    </div>
+                                    <span class="badge bg-@StatusHelper.BatchStatusBadge(b.Status)">@StatusHelper.BatchStatusLabel(b.Status)</span>
+                                </div>
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Approval history -->
+        @if (Model.ApprovalHistory.Any())
+        {
+            <div class="card">
+                <div class="card-header"><i class="fa-solid fa-history me-2 text-primary"></i>Lịch sử duyệt</div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush">
+                        @foreach (var req in Model.ApprovalHistory)
+                        {
+                            var store = TrainingManagementSystem.Data.InMemoryDataStore.Instance;
+                            var processor = req.ProcessedByUserId.HasValue ? store.Users.FirstOrDefault(u => u.Id == req.ProcessedByUserId.Value)?.FullName : "Chờ xử lý";
+                            <div class="list-group-item py-3">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div class="text-xs text-muted">@req.RequestedAt.ToString("dd/MM/yyyy")</div>
+                                    <span class="badge bg-@StatusHelper.ApprovalStatusBadge(req.Status)">@StatusHelper.ApprovalStatusLabel(req.Status)</span>
+                                </div>
+                                @if (!string.IsNullOrEmpty(req.Comment))
+                                {
+                                    <div class="text-xs mt-1 p-2 rounded" style="background:#f8fafc">"@req.Comment"<br/><span class="text-muted">— @processor</span></div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>

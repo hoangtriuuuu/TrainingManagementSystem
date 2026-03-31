@@ -1,0 +1,101 @@
+@model LoginViewModel
+@{ Layout = null; ViewData["Title"] = "Đăng nhập"; }
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Đăng nhập - TrainSys Enterprise</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body>
+<div class="login-page d-flex align-items-center justify-content-center p-3 flex-column gap-3">
+    <div class="login-card" style="max-width:500px;width:100%">
+        <div class="text-center mb-4">
+            <div class="d-flex align-items-center justify-content-center gap-3 mb-3">
+                <div style="width:52px;height:52px;background:#2563EB;border-radius:14px;display:flex;align-items:center;justify-content:center;color:white;font-size:1.5rem">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <div class="text-start">
+                    <div class="login-brand">TrainSys</div>
+                    <div style="font-size:0.75rem;color:#64748b;letter-spacing:0.05em">Enterprise Learning Management System</div>
+                </div>
+            </div>
+            <h5 class="fw-700 mb-1" style="font-family:'Sora',sans-serif">Chọn tài khoản demo</h5>
+            <p class="text-muted" style="font-size:0.85rem">Chọn vai trò để trải nghiệm hệ thống</p>
+        </div>
+
+        @if (TempData["Error"] != null) { <div class="alert alert-danger text-sm py-2">@TempData["Error"]</div> }
+        @if (TempData["Success"] != null) { <div class="alert alert-success text-sm py-2">@TempData["Success"]</div> }
+
+        <form method="post" action="/Account/Login">
+            @Html.AntiForgeryToken()
+            <div class="d-flex flex-column gap-2 mb-4">
+                @{
+                    var roleIcons = new Dictionary<TrainingManagementSystem.Enums.UserRole, (string icon, string color, string bg)>
+                    {
+                        [TrainingManagementSystem.Enums.UserRole.Admin] = ("fa-shield-halved", "#dc2626", "#fee2e2"),
+                        [TrainingManagementSystem.Enums.UserRole.HRManager] = ("fa-user-tie", "#2563EB", "#dbeafe"),
+                        [TrainingManagementSystem.Enums.UserRole.Trainer] = ("fa-chalkboard-user", "#0d9488", "#ccfbf1"),
+                        [TrainingManagementSystem.Enums.UserRole.Employee] = ("fa-user", "#64748b", "#f1f5f9"),
+                        [TrainingManagementSystem.Enums.UserRole.Supervisor] = ("fa-user-shield", "#d97706", "#fef3c7"),
+                    };
+                    var store = TrainingManagementSystem.Data.InMemoryDataStore.Instance;
+                    bool first = true;
+                }
+                @foreach (var user in Model.AvailableUsers)
+                {
+                    var (icon, color, bg) = roleIcons.GetValueOrDefault(user.Role, ("fa-user", "#64748b", "#f1f5f9"));
+                    var dept = store.Departments.FirstOrDefault(d => d.Id == user.DepartmentId);
+                    <div class="role-card @(first ? "selected" : "")" onclick="selectUser(@user.Id, this)">
+                        <div class="role-icon" style="background:@bg;color:@color"><i class="fa-solid @icon"></i></div>
+                        <div class="flex-grow-1">
+                            <div class="fw-600" style="font-size:0.875rem">@user.FullName</div>
+                            <div style="font-size:0.75rem;color:#64748b">
+                                <span class="badge badge-sm" style="background:@bg;color:@color">@TrainingManagementSystem.Helpers.StatusHelper.RoleLabel(user.Role)</span>
+                                &nbsp;@dept?.Name
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-check text-primary check-icon" style="display:@(first ? "block" : "none")"></i>
+                    </div>
+                    first = false;
+                }
+            </div>
+            <input type="hidden" name="selectedUserId" id="selectedUserId" value="@Model.AvailableUsers.FirstOrDefault()?.Id" />
+            <button type="submit" class="btn btn-primary w-100 py-2 fw-600">
+                <i class="fa-solid fa-right-to-bracket me-2"></i>Đăng nhập và khám phá
+            </button>
+        </form>
+
+        <div class="divider"></div>
+        <div class="d-flex gap-2">
+            <a asp-controller="Account" asp-action="LoginPassword" class="btn btn-outline-secondary btn-sm flex-fill">
+                <i class="fa-solid fa-key me-1"></i>Đăng nhập bằng mật khẩu
+            </a>
+            <a asp-controller="Account" asp-action="Register" class="btn btn-outline-primary btn-sm flex-fill">
+                <i class="fa-solid fa-user-plus me-1"></i>Đăng ký tài khoản
+            </a>
+        </div>
+    </div>
+
+    <div class="text-center" style="color:#475569;font-size:0.78rem;max-width:500px">
+        <i class="fa-solid fa-circle-info me-1"></i>
+        Đây là hệ thống demo portfolio. Dữ liệu là mockup và sẽ reset khi khởi động lại ứng dụng.
+    </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+<script>
+function selectUser(userId, card) {
+    document.querySelectorAll('.role-card').forEach(c => {
+        c.classList.remove('selected');
+        c.querySelector('.check-icon').style.display = 'none';
+    });
+    card.classList.add('selected');
+    card.querySelector('.check-icon').style.display = 'block';
+    document.getElementById('selectedUserId').value = userId;
+}
+</script>
+</body>
+</html>

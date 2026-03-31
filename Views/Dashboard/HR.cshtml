@@ -1,0 +1,106 @@
+@model HRDashboardViewModel
+@{ ViewData["Title"] = "Dashboard HR"; }
+
+<div class="page-header">
+    <div><h1 class="page-title"><i class="fa-solid fa-gauge me-2 text-primary"></i>Dashboard Quản lý Đào tạo</h1>
+    <p class="page-subtitle">Tổng quan hoạt động đào tạo · @DateTime.Now.ToString("dd/MM/yyyy")</p></div>
+    <div class="d-flex gap-2">
+        <a asp-controller="Courses" asp-action="Create" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i>Tạo khóa học</a>
+        <a asp-controller="Batches" asp-action="Create" class="btn btn-outline-primary btn-sm"><i class="fa-solid fa-plus me-1"></i>Tạo lớp học</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-2">
+        <div class="stat-card"><div class="stat-icon blue"><i class="fa-solid fa-book"></i></div><div><div class="stat-value">@(Model.CourseDraft + Model.CoursePending + Model.CoursePublished)</div><div class="stat-label">Tổng khóa học</div></div></div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="stat-card"><div class="stat-icon amber"><i class="fa-solid fa-hourglass-half"></i></div><div><div class="stat-value">@Model.CoursePending</div><div class="stat-label">Chờ duyệt</div></div></div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-check-circle"></i></div><div><div class="stat-value">@Model.CoursePublished</div><div class="stat-label">Đang hoạt động</div></div></div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="stat-card"><div class="stat-icon teal"><i class="fa-solid fa-door-open"></i></div><div><div class="stat-value">@Model.BatchOpen</div><div class="stat-label">Lớp mở đăng ký</div></div></div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="stat-card"><div class="stat-icon red"><i class="fa-solid fa-bell"></i></div><div><div class="stat-value">@Model.PendingApprovals</div><div class="stat-label">Chờ xử lý</div></div></div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="stat-card"><div class="stat-icon purple"><i class="fa-solid fa-chart-pie"></i></div><div><div class="stat-value">@Model.CompletionRate.ToString("F0")%</div><div class="stat-label">Tỷ lệ hoàn thành</div></div></div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <span><i class="fa-solid fa-circle-check text-warning me-2"></i>Yêu cầu chờ xử lý</span>
+                <a asp-controller="Approvals" asp-action="Index" class="btn btn-sm btn-outline-warning">Xử lý tất cả</a>
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.PendingRequests.Any())
+                {
+                    <div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-inbox"></i></div><p>Không có yêu cầu chờ xử lý</p></div>
+                }
+                else
+                {
+                    <div class="list-group list-group-flush">
+                        @foreach (var req in Model.PendingRequests)
+                        {
+                            <div class="list-group-item d-flex align-items-start gap-2 py-3">
+                                <div class="mt-1">
+                                    @if (req.Type == ApprovalType.CourseApproval)
+                                    { <span class="badge bg-primary-subtle text-primary">Khóa học</span> }
+                                    else
+                                    { <span class="badge bg-warning-subtle text-warning">Đăng ký</span> }
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="text-sm fw-600">@req.ReferenceTitle</div>
+                                    <div class="text-xs text-muted">@req.RequestedAt.ToString("dd/MM/yyyy HH:mm")</div>
+                                </div>
+                                <a asp-controller="Approvals" asp-action="Index" class="btn btn-xs btn-outline-primary">Xử lý</a>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <span><i class="fa-solid fa-calendar text-primary me-2"></i>Lớp sắp khai giảng</span>
+                <a asp-controller="Batches" asp-action="Index" class="btn btn-sm btn-outline-primary">Xem tất cả</a>
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.UpcomingBatches.Any())
+                {
+                    <div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-calendar-xmark"></i></div><p>Không có lớp sắp khai giảng</p></div>
+                }
+                else
+                {
+                    var store = TrainingManagementSystem.Data.InMemoryDataStore.Instance;
+                    <div class="list-group list-group-flush">
+                        @foreach (var batch in Model.UpcomingBatches)
+                        {
+                            var course = store.Courses.FirstOrDefault(c => c.Id == batch.CourseId);
+                            <a asp-controller="Batches" asp-action="Details" asp-route-id="@batch.Id" class="list-group-item list-group-item-action py-3">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <div class="text-sm fw-600">@batch.ClassName</div>
+                                        <div class="text-xs text-muted">@course?.Title</div>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="text-xs fw-600 text-primary">@batch.StartDate.ToString("dd/MM/yyyy")</div>
+                                        <span class="badge bg-@StatusHelper.BatchStatusBadge(batch.Status)">@StatusHelper.BatchStatusLabel(batch.Status)</span>
+                                    </div>
+                                </div>
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,74 @@
+@model CourseListViewModel
+@{ ViewData["Title"] = "Danh sách Khóa học"; }
+
+<div class="page-header">
+    <div><h1 class="page-title"><i class="fa-solid fa-book me-2 text-primary"></i>Khóa học</h1>
+    <p class="page-subtitle">Quản lý và theo dõi các khóa đào tạo nội bộ</p></div>
+    @{
+        var cu = ViewData["CurrentUser"] as TrainingManagementSystem.Models.User;
+        if (cu?.Role == UserRole.HRManager || cu?.Role == UserRole.Admin)
+        {
+            <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus me-2"></i>Tạo khóa học mới</a>
+        }
+    }
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-md-6">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text"><i class="fa-solid fa-search"></i></span>
+                    <input type="text" class="form-control" name="q" value="@Model.SearchQuery" placeholder="Tìm khóa học..." />
+                </div>
+            </div>
+            <div class="col-md-4">
+                <select class="form-select form-select-sm" name="status" onchange="this.form.submit()">
+                    <option value="">Tất cả trạng thái</option>
+                    @foreach (CourseStatus s in Enum.GetValues(typeof(CourseStatus)))
+                    {
+                        <option value="@s" selected="@(Model.StatusFilter == s.ToString())">@StatusHelper.CourseStatusLabel(s)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-sm btn-primary w-100">Lọc</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (!Model.Courses.Any())
+{
+    <div class="empty-state card py-5"><div class="empty-state-icon"><i class="fa-solid fa-book"></i></div><p>Không tìm thấy khóa học nào</p></div>
+}
+else
+{
+    <div class="table-card">
+        <table class="table mb-0">
+            <thead><tr><th>Mã / Tên khóa học</th><th>Cấp độ</th><th>Hình thức</th><th>Người tạo</th><th>Lớp học</th><th>Trạng thái</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var row in Model.Courses)
+                {
+                    <tr>
+                        <td>
+                            <div class="fw-600 text-sm">@row.Course.Title</div>
+                            <div class="text-xs text-muted"><code>@row.Course.Code</code> · @row.Course.DurationHours giờ</div>
+                        </td>
+                        <td><span class="badge bg-@StatusHelper.LevelBadge(row.Course.Level)">@StatusHelper.LevelLabel(row.Course.Level)</span></td>
+                        <td class="text-sm">@StatusHelper.FormatLabel(row.Course.Format)</td>
+                        <td class="text-sm">@row.CreatedByName</td>
+                        <td class="text-sm">
+                            <span class="fw-600">@row.BatchCount</span> lớp
+                            <span class="text-muted">· @row.EnrollmentCount HV</span>
+                        </td>
+                        <td><span class="badge bg-@StatusHelper.CourseStatusBadge(row.Course.Status)">@StatusHelper.CourseStatusLabel(row.Course.Status)</span></td>
+                        <td>
+                            <a asp-action="Details" asp-route-id="@row.Course.Id" class="btn btn-xs btn-outline-primary">Chi tiết</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

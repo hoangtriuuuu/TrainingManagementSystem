@@ -1,0 +1,117 @@
+@model SupervisorDashboardViewModel
+@{ ViewData["Title"] = "Dashboard Quản lý"; }
+
+<div class="page-header">
+    <div><h1 class="page-title"><i class="fa-solid fa-users me-2 text-primary"></i>Dashboard Quản lý Nhóm</h1>
+    <p class="page-subtitle">Theo dõi đào tạo và duyệt yêu cầu của nhân viên</p></div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon blue"><i class="fa-solid fa-users"></i></div><div><div class="stat-value">@Model.TotalTeamMembers</div><div class="stat-label">Thành viên nhóm</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-check-circle"></i></div><div><div class="stat-value">@Model.CompletedCount</div><div class="stat-label">Đã hoàn thành</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon amber"><i class="fa-solid fa-spinner"></i></div><div><div class="stat-value">@Model.InProgressCount</div><div class="stat-label">Đang học</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon red"><i class="fa-solid fa-clock"></i></div><div><div class="stat-value">@Model.PendingApprovals.Count</div><div class="stat-label">Chờ duyệt</div></div></div></div>
+</div>
+
+@if (Model.PendingApprovals.Any())
+{
+    <div class="card mb-3 border-warning">
+        <div class="card-header bg-warning-subtle d-flex justify-content-between align-items-center">
+            <span class="fw-600 text-warning-emphasis"><i class="fa-solid fa-circle-exclamation me-2"></i>Yêu cầu đăng ký chờ duyệt (@Model.PendingApprovals.Count)</span>
+            <a asp-controller="Approvals" asp-action="Index" class="btn btn-sm btn-warning">Xử lý ngay</a>
+        </div>
+        <div class="card-body p-0">
+            <div class="list-group list-group-flush">
+                @foreach (var req in Model.PendingApprovals)
+                {
+                    <div class="list-group-item d-flex align-items-center justify-content-between gap-3 py-3">
+                        <div>
+                            <div class="text-sm fw-600">@req.ReferenceTitle</div>
+                            <div class="text-xs text-muted">Yêu cầu lúc @req.RequestedAt.ToString("dd/MM/yyyy HH:mm")</div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <form asp-controller="Approvals" asp-action="ProcessEnrollmentApproval" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="approvalId" value="@req.Id" />
+                                <input type="hidden" name="approved" value="true" />
+                                <button class="btn btn-xs btn-success" onclick="return confirm('Duyệt đăng ký này?')"><i class="fa-solid fa-check me-1"></i>Duyệt</button>
+                            </form>
+                            <button class="btn btn-xs btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejectModal" data-id="@req.Id">Từ chối</button>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<div class="card">
+    <div class="card-header"><i class="fa-solid fa-chart-line me-2 text-primary"></i>Tình trạng đào tạo nhóm</div>
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead><tr><th>Nhân viên</th><th>Phòng ban</th><th>Khóa học</th><th>Trạng thái</th><th>Chuyên cần</th></tr></thead>
+            <tbody>
+                @{
+                    var store = TrainingManagementSystem.Data.InMemoryDataStore.Instance;
+                }
+                @foreach (var member in Model.TeamProgress)
+                {
+                    var dept = store.Departments.FirstOrDefault(d => d.Id == member.User.DepartmentId);
+                    if (!member.Enrollments.Any())
+                    {
+                        <tr>
+                            <td class="fw-600 text-sm">@member.User.FullName</td>
+                            <td class="text-sm text-muted">@dept?.Name</td>
+                            <td colspan="3"><span class="text-muted text-xs fst-italic">Chưa đăng ký khóa học nào</span></td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var e in member.Enrollments)
+                        {
+                            <tr>
+                                <td class="fw-600 text-sm">@member.User.FullName</td>
+                                <td class="text-sm text-muted">@dept?.Name</td>
+                                <td class="text-sm">@e.Course?.Title</td>
+                                <td><span class="badge bg-@StatusHelper.EnrollmentStatusBadge(e.Enrollment.Status)">@StatusHelper.EnrollmentStatusLabel(e.Enrollment.Status)</span></td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="progress flex-grow-1" style="min-width:50px"><div class="progress-bar bg-@(e.AttendanceRate >= 80 ? "success" : "danger")" style="width:@e.AttendanceRate%"></div></div>
+                                        <span class="text-xs">@e.AttendanceRate.ToString("F0")%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Reject Modal -->
+<div class="modal fade" id="rejectModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <form asp-controller="Approvals" asp-action="ProcessEnrollmentApproval" method="post">
+            @Html.AntiForgeryToken()
+            <div class="modal-header"><h5 class="modal-title">Từ chối đăng ký</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <input type="hidden" name="approvalId" id="rejectApprovalId" />
+                <input type="hidden" name="approved" value="false" />
+                <label class="form-label">Lý do từ chối <span class="text-danger">*</span></label>
+                <textarea class="form-control" name="reason" rows="3" required placeholder="Nhập lý do từ chối..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-danger btn-sm">Từ chối</button>
+            </div>
+        </form>
+    </div></div>
+</div>
+@section Scripts {
+<script>
+document.getElementById('rejectModal').addEventListener('show.bs.modal', function(e) {
+    document.getElementById('rejectApprovalId').value = e.relatedTarget.dataset.id;
+});
+</script>
+}

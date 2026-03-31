@@ -1,0 +1,65 @@
+@{ ViewData["Title"] = "Quản lý Phòng ban"; ViewData["BreadcrumbParent"] = "Hệ thống"; }
+@{
+    var depts = ViewBag.Departments as List<TrainingManagementSystem.Models.Department> ?? new();
+    var users = ViewBag.Users as List<TrainingManagementSystem.Models.User> ?? new();
+    var store = TrainingManagementSystem.Data.InMemoryDataStore.Instance;
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-building me-2 text-primary"></i>Quản lý Phòng ban</h1>
+        <p class="page-subtitle">Cấu trúc tổ chức và nhân sự</p>
+    </div>
+</div>
+
+<div class="row g-3">
+    @foreach (var dept in depts)
+    {
+        var manager = users.FirstOrDefault(u => u.Id == dept.ManagerId);
+        var deptMembers = users.Where(u => u.DepartmentId == dept.Id).ToList();
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header d-flex align-items-center gap-3">
+                    <div class="stat-icon blue" style="width:40px;height:40px;border-radius:10px;font-size:1rem">
+                        <i class="fa-solid fa-building"></i>
+                    </div>
+                    <div>
+                        <div class="fw-700">@dept.Name</div>
+                        <div class="text-xs text-muted"><code>@dept.Code</code> · @deptMembers.Count thành viên</div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    @if (manager != null)
+                    {
+                        <div class="d-flex align-items-center gap-2 p-2 rounded mb-3" style="background:#f0f9ff;border:1px solid #bae6fd">
+                            <div class="user-avatar" style="background:#0284c7">@manager.AvatarInitials</div>
+                            <div>
+                                <div class="text-sm fw-600">@manager.FullName</div>
+                                <div class="text-xs text-muted">Trưởng phòng · @StatusHelper.RoleLabel(manager.Role)</div>
+                            </div>
+                        </div>
+                    }
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var m in deptMembers.Take(8))
+                        {
+                            <div class="d-flex align-items-center gap-1 p-1 pe-2 rounded" style="background:#f8fafc;border:1px solid #e2e8f0">
+                                <div class="user-avatar" style="width:24px;height:24px;font-size:0.6rem;background:var(--secondary)">@m.AvatarInitials</div>
+                                <span class="text-xs">@m.FullName.Split(' ').Last()</span>
+                                <span class="badge bg-@StatusHelper.RoleBadge(m.Role) badge-sm">@StatusHelper.RoleLabel(m.Role)[..2]</span>
+                            </div>
+                        }
+                        @if (deptMembers.Count > 8)
+                        {
+                            <div class="d-flex align-items-center p-1 px-2 rounded text-xs text-muted" style="background:#f8fafc;border:1px solid #e2e8f0">
+                                +@(deptMembers.Count - 8) người khác
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="card-footer bg-transparent text-xs text-muted">
+                    @dept.Description
+                </div>
+            </div>
+        </div>
+    }
+</div>

@@ -1,0 +1,62 @@
+@model UserListViewModel
+@{ ViewData["Title"] = "Quản lý Người dùng"; ViewData["BreadcrumbParent"] = "Hệ thống"; }
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-users me-2 text-primary"></i>Quản lý Người dùng</h1>
+        <p class="page-subtitle">Danh sách tất cả người dùng trong hệ thống (@Model.Users.Count người)</p>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    @foreach (UserRole role in Enum.GetValues(typeof(UserRole)))
+    {
+        var count = Model.Users.Count(u => u.User.Role == role);
+        <div class="col-6 col-lg-2">
+            <div class="stat-card">
+                <div class="stat-icon @(role switch { UserRole.Admin => "red", UserRole.HRManager => "blue", UserRole.Trainer => "teal", UserRole.Employee => "purple", _ => "amber" })">
+                    <i class="fa-solid @(role switch { UserRole.Admin => "fa-shield-halved", UserRole.HRManager => "fa-user-tie", UserRole.Trainer => "fa-chalkboard-user", UserRole.Employee => "fa-user", _ => "fa-user-shield" })"></i>
+                </div>
+                <div>
+                    <div class="stat-value">@count</div>
+                    <div class="stat-label">@StatusHelper.RoleLabel(role)</div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="table-card">
+    <table class="table mb-0">
+        <thead>
+            <tr><th>Người dùng</th><th>Email</th><th>Phòng ban</th><th>Quản lý trực tiếp</th><th>Vai trò</th><th>Ngày tạo</th><th>Trạng thái</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Model.Users.OrderBy(u => u.User.Role).ThenBy(u => u.User.FullName))
+            {
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="user-avatar" style="background:var(--bg-@StatusHelper.RoleBadge(row.User.Role))">@row.User.AvatarInitials</div>
+                            <div>
+                                <div class="fw-600 text-sm">@row.User.FullName</div>
+                                <div class="text-xs text-muted"><code>@row.User.Username</code></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="text-sm text-muted">@row.User.Email</td>
+                    <td class="text-sm">@row.DepartmentName</td>
+                    <td class="text-sm text-muted">@(row.SupervisorName ?? "–")</td>
+                    <td><span class="badge bg-@StatusHelper.RoleBadge(row.User.Role)">@StatusHelper.RoleLabel(row.User.Role)</span></td>
+                    <td class="text-xs text-muted">@row.User.CreatedAt.ToString("dd/MM/yyyy")</td>
+                    <td>
+                        @if (row.User.IsActive)
+                        { <span class="badge bg-success">Hoạt động</span> }
+                        else
+                        { <span class="badge bg-secondary">Vô hiệu</span> }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

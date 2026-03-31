@@ -1,0 +1,78 @@
+@model AuditLogViewModel
+@{ ViewData["Title"] = "Audit Log"; ViewData["BreadcrumbParent"] = "Hệ thống"; }
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-scroll me-2 text-primary"></i>Audit Log</h1>
+        <p class="page-subtitle">Lịch sử tất cả thao tác quan trọng trong hệ thống</p>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-md-4">
+                <select class="form-select form-select-sm" name="actionFilter" onchange="this.form.submit()">
+                    <option value="">Tất cả hành động</option>
+                    @{
+                        var actions = new[] { "CREATE_COURSE","SUBMIT_APPROVAL","APPROVE_COURSE","REJECT_COURSE","PUBLISH_COURSE","CREATE_BATCH","OPEN_REGISTRATION","ENROLL","APPROVE_ENROLLMENT","REJECT_ENROLLMENT","MARK_ATTENDANCE","SUBMIT_QUIZ","ISSUE_CERTIFICATE","REGISTER","START_BATCH","COMPLETE_BATCH" };
+                    }
+                    @foreach (var a in actions)
+                    {
+                        <option value="@a" selected="@(Model.ActionFilter == a)">@a</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <a asp-action="AuditLogs" class="btn btn-sm btn-outline-secondary w-100">Xoá lọc</a>
+            </div>
+            <div class="col-md-6 text-end">
+                <span class="text-sm text-muted">Tổng: <strong>@Model.TotalCount</strong> bản ghi</span>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="table-card">
+    <table class="table mb-0">
+        <thead>
+            <tr><th>Thời gian</th><th>Người thực hiện</th><th>Hành động</th><th>Đối tượng</th><th>Mô tả</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var log in Model.Logs)
+            {
+                var actionColor = log.Action switch
+                {
+                    var a when a.Contains("APPROVE") => "success",
+                    var a when a.Contains("REJECT") => "danger",
+                    var a when a.Contains("CREATE") => "primary",
+                    var a when a.Contains("ISSUE") => "warning",
+                    var a when a.Contains("PUBLISH") || a.Contains("OPEN") => "info",
+                    _ => "secondary"
+                };
+                <tr>
+                    <td class="text-xs text-muted" style="white-space:nowrap">@log.Timestamp.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                    <td>
+                        <div class="text-sm fw-500">@log.UserName</div>
+                    </td>
+                    <td>
+                        <code class="text-xs badge bg-@actionColor-subtle text-@actionColor border border-@actionColor" style="font-family:monospace;border:1px solid">@log.Action</code>
+                    </td>
+                    <td class="text-xs text-muted">@log.ObjectType #@log.ObjectId</td>
+                    <td class="text-sm">@log.Description</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+    @if (Model.TotalCount > 20)
+    {
+        <div class="d-flex justify-content-center mt-3 gap-2">
+            @if (Model.Page > 1)
+            { <a asp-action="AuditLogs" asp-route-page="@(Model.Page - 1)" asp-route-actionFilter="@Model.ActionFilter" class="btn btn-sm btn-outline-secondary">← Trước</a> }
+            <span class="btn btn-sm btn-outline-primary disabled">Trang @Model.Page / @((int)Math.Ceiling(Model.TotalCount / 20.0))</span>
+            @if (Model.Page * 20 < Model.TotalCount)
+            { <a asp-action="AuditLogs" asp-route-page="@(Model.Page + 1)" asp-route-actionFilter="@Model.ActionFilter" class="btn btn-sm btn-outline-secondary">Tiếp →</a> }
+        </div>
+    }

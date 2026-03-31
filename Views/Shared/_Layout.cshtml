@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - TrainSys Enterprise</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body class="d-flex">
+
+@{
+    var currentUser = ViewData["CurrentUser"] as TrainingManagementSystem.Models.User;
+    var unreadCount = ViewData["UnreadCount"] as int? ?? 0;
+    var store = TrainingManagementSystem.Data.InMemoryDataStore.Instance;
+}
+
+@if (currentUser != null)
+{
+    @* Sidebar *@
+    <nav id="sidebar" class="sidebar d-flex flex-column">
+        <div class="sidebar-brand px-3 py-4 d-flex align-items-center gap-2">
+            <div class="brand-icon"><i class="fa-solid fa-graduation-cap"></i></div>
+            <div>
+                <div class="brand-name">TrainSys</div>
+                <div class="brand-sub">Enterprise LMS</div>
+            </div>
+        </div>
+
+        <div class="sidebar-user mx-3 mb-3 p-3 rounded-3">
+            <div class="d-flex align-items-center gap-2">
+                <div class="user-avatar">@currentUser.AvatarInitials</div>
+                <div class="overflow-hidden">
+                    <div class="user-name text-truncate">@currentUser.FullName</div>
+                    <span class="badge bg-@TrainingManagementSystem.Helpers.StatusHelper.RoleBadge(currentUser.Role) badge-sm">
+                        @TrainingManagementSystem.Helpers.StatusHelper.RoleLabel(currentUser.Role)
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <ul class="sidebar-nav flex-grow-1 px-2 list-unstyled">
+            @{
+                string ctrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+                string act  = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+            }
+            <li class="nav-section-label">Tổng quan</li>
+            <li><a asp-controller="Dashboard" asp-action="Index" class="nav-link-item @(ctrl=="Dashboard"?"active":"")">
+                <i class="fa-solid fa-gauge"></i><span>Dashboard</span></a></li>
+
+            @if (currentUser.Role == TrainingManagementSystem.Enums.UserRole.Admin || currentUser.Role == TrainingManagementSystem.Enums.UserRole.HRManager)
+            {
+                <li class="nav-section-label">Quản lý đào tạo</li>
+                <li><a asp-controller="Courses" asp-action="Index" class="nav-link-item @(ctrl=="Courses"?"active":"")">
+                    <i class="fa-solid fa-book"></i><span>Khóa học</span></a></li>
+                <li><a asp-controller="Batches" asp-action="Index" class="nav-link-item @(ctrl=="Batches"?"active":"")">
+                    <i class="fa-solid fa-chalkboard-user"></i><span>Lớp học</span></a></li>
+                <li><a asp-controller="Approvals" asp-action="Index" class="nav-link-item @(ctrl=="Approvals"?"active":"")">
+                    <i class="fa-solid fa-circle-check"></i><span>Duyệt yêu cầu</span>
+                    @{ var pc = store.Approvals.Count(a => a.Status == TrainingManagementSystem.Enums.ApprovalStatus.Pending); }
+                    @if (pc > 0) { <span class="badge bg-danger rounded-pill ms-auto">@pc</span> }
+                </a></li>
+                <li><a asp-controller="Quizzes" asp-action="Manage" class="nav-link-item @(ctrl=="Quizzes"?"active":"")">
+                    <i class="fa-solid fa-clipboard-question"></i><span>Quản lý Quiz</span></a></li>
+                <li><a asp-controller="Certificates" asp-action="Index" class="nav-link-item @(ctrl=="Certificates"?"active":"")">
+                    <i class="fa-solid fa-certificate"></i><span>Chứng chỉ</span></a></li>
+                <li><a asp-controller="Reports" asp-action="Index" class="nav-link-item @(ctrl=="Reports"?"active":"")">
+                    <i class="fa-solid fa-chart-bar"></i><span>Báo cáo</span></a></li>
+            }
+
+            @if (currentUser.Role == TrainingManagementSystem.Enums.UserRole.Trainer)
+            {
+                <li class="nav-section-label">Giảng dạy</li>
+                <li><a asp-controller="Batches" asp-action="Index" class="nav-link-item @(ctrl=="Batches"?"active":"")">
+                    <i class="fa-solid fa-chalkboard-user"></i><span>Lớp của tôi</span></a></li>
+                <li><a asp-controller="Quizzes" asp-action="Manage" class="nav-link-item @(ctrl=="Quizzes"?"active":"")">
+                    <i class="fa-solid fa-clipboard-question"></i><span>Quiz</span></a></li>
+                <li><a asp-controller="Courses" asp-action="Index" class="nav-link-item @(ctrl=="Courses"?"active":"")">
+                    <i class="fa-solid fa-book"></i><span>Khóa học</span></a></li>
+            }
+
+            @if (currentUser.Role == TrainingManagementSystem.Enums.UserRole.Employee)
+            {
+                <li class="nav-section-label">Học tập</li>
+                <li><a asp-controller="Courses" asp-action="Index" class="nav-link-item @(ctrl=="Courses"?"active":"")">
+                    <i class="fa-solid fa-book-open"></i><span>Khóa học</span></a></li>
+                <li><a asp-controller="Certificates" asp-action="Index" class="nav-link-item @(ctrl=="Certificates"?"active":"")">
+                    <i class="fa-solid fa-certificate"></i><span>Chứng chỉ của tôi</span></a></li>
+            }
+
+            @if (currentUser.Role == TrainingManagementSystem.Enums.UserRole.Supervisor)
+            {
+                <li class="nav-section-label">Quản lý nhóm</li>
+                <li><a asp-controller="Approvals" asp-action="Index" class="nav-link-item @(ctrl=="Approvals"?"active":"")">
+                    <i class="fa-solid fa-circle-check"></i><span>Duyệt đăng ký</span>
+                    @{ var pc2 = store.Approvals.Count(a => a.AssignedToUserId == currentUser.Id && a.Status == TrainingManagementSystem.Enums.ApprovalStatus.Pending); }
+                    @if (pc2 > 0) { <span class="badge bg-danger rounded-pill ms-auto">@pc2</span> }
+                </a></li>
+                <li><a asp-controller="Reports" asp-action="Index" class="nav-link-item @(ctrl=="Reports"?"active":"")">
+                    <i class="fa-solid fa-chart-bar"></i><span>Báo cáo nhóm</span></a></li>
+            }
+
+            @if (currentUser.Role == TrainingManagementSystem.Enums.UserRole.Admin)
+            {
+                <li class="nav-section-label">Hệ thống</li>
+                <li><a asp-controller="Admin" asp-action="Users" class="nav-link-item @(ctrl=="Admin"&&act=="Users"?"active":"")">
+                    <i class="fa-solid fa-users"></i><span>Người dùng</span></a></li>
+                <li><a asp-controller="Admin" asp-action="Departments" class="nav-link-item @(ctrl=="Admin"&&act=="Departments"?"active":"")">
+                    <i class="fa-solid fa-building"></i><span>Phòng ban</span></a></li>
+                <li><a asp-controller="Admin" asp-action="AuditLogs" class="nav-link-item @(act=="AuditLogs"?"active":"")">
+                    <i class="fa-solid fa-scroll"></i><span>Audit Log</span></a></li>
+            }
+
+            <li class="nav-section-label">Tiện ích</li>
+            <li><a asp-controller="Certificates" asp-action="Verify" class="nav-link-item">
+                <i class="fa-solid fa-shield-check"></i><span>Xác minh chứng chỉ</span></a></li>
+        </ul>
+
+        <div class="sidebar-footer px-3 pb-3">
+            <a asp-controller="Account" asp-action="SwitchAccount" class="nav-link-item logout-btn">
+                <i class="fa-solid fa-right-left"></i><span>Đổi tài khoản</span></a>
+            <a asp-controller="Account" asp-action="Logout" class="nav-link-item logout-btn mt-1">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i><span>Đăng xuất</span></a>
+        </div>
+    </nav>
+
+    @* Sidebar overlay for mobile *@
+    <div class="sidebar-overlay d-none" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+    @* Main content *@
+    <div class="main-content flex-grow-1 d-flex flex-column">
+        <header class="topbar d-flex align-items-center justify-content-between px-3 px-md-4">
+            <div class="d-flex align-items-center gap-2 gap-md-3">
+                <button class="btn btn-sm btn-ghost" id="sidebarToggle" onclick="toggleSidebar()">
+                    <i class="fa-solid fa-bars fs-5"></i>
+                </button>
+                <nav aria-label="breadcrumb" class="d-none d-md-block">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="/">Trang chủ</a></li>
+                        @if (ViewData["BreadcrumbParent"] != null)
+                        {
+                            <li class="breadcrumb-item"><a href="@ViewData["BreadcrumbParentUrl"]">@ViewData["BreadcrumbParent"]</a></li>
+                        }
+                        <li class="breadcrumb-item active">@ViewData["Title"]</li>
+                    </ol>
+                </nav>
+                <span class="d-md-none fw-600 text-sm">@ViewData["Title"]</span>
+            </div>
+            <div class="d-flex align-items-center gap-2 gap-md-3">
+                @* Notification Bell Dropdown *@
+                @{
+                    var userNotifs = store.Notifications.Where(n => n.UserId == currentUser.Id)
+                        .OrderByDescending(n => n.CreatedAt).Take(8).ToList();
+                    var pendingForUser = currentUser.Role == TrainingManagementSystem.Enums.UserRole.Admin ||
+                                        currentUser.Role == TrainingManagementSystem.Enums.UserRole.HRManager
+                        ? store.Approvals.Where(a => a.Status == TrainingManagementSystem.Enums.ApprovalStatus.Pending).Take(5).ToList()
+                        : store.Approvals.Where(a => a.AssignedToUserId == currentUser.Id && a.Status == TrainingManagementSystem.Enums.ApprovalStatus.Pending).Take(5).ToList();
+                    var recentLogs = currentUser.Role == TrainingManagementSystem.Enums.UserRole.Admin
+                        ? store.AuditLogs.OrderByDescending(l => l.Timestamp).Take(5).ToList()
+                        : new List<TrainingManagementSystem.Models.AuditLog>();
+                }
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-ghost position-relative" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                        <i class="fa-solid fa-bell fs-5"></i>
+                        @if (unreadCount > 0)
+                        {
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size:0.6rem">@unreadCount</span>
+                        }
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end notif-dropdown">
+                        <div class="notif-header d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
+                            <span class="fw-700 text-sm">Thông báo</span>
+                            @if (unreadCount > 0)
+                            {
+                                <span class="badge bg-danger rounded-pill">@unreadCount mới</span>
+                            }
+                        </div>
+
+                        @if (pendingForUser.Any())
+                        {
+                            <div class="notif-section-label">Chờ duyệt</div>
+                            @foreach (var req in pendingForUser)
+                            {
+                                <a href="/Approvals" class="dropdown-item notif-item">
+                                    <div class="notif-dot bg-warning"></div>
+                                    <div class="flex-grow-1 overflow-hidden">
+                                        <div class="text-sm fw-600 text-truncate">@req.ReferenceTitle</div>
+                                        <div class="text-xs text-muted">@req.RequestedAt.ToString("dd/MM HH:mm") · @(req.Type == TrainingManagementSystem.Enums.ApprovalType.CourseApproval ? "Khóa học" : "Đăng ký")</div>
+                                    </div>
+                                </a>
+                            }
+                        }
+
+                        @if (recentLogs.Any())
+                        {
+                            <div class="notif-section-label">Hoạt động gần đây</div>
+                            @foreach (var log in recentLogs)
+                            {
+                                <div class="dropdown-item notif-item" style="cursor:default">
+                                    <div class="notif-dot bg-primary"></div>
+                                    <div class="flex-grow-1 overflow-hidden">
+                                        <div class="text-sm text-truncate">@log.Description</div>
+                                        <div class="text-xs text-muted">@log.UserName · @log.Timestamp.ToString("dd/MM HH:mm")</div>
+                                    </div>
+                                </div>
+                            }
+                        }
+
+                        @if (userNotifs.Any())
+                        {
+                            <div class="notif-section-label">Thông báo của tôi</div>
+                            @foreach (var n in userNotifs)
+                            {
+                                <a href="@(n.ActionUrl ?? "#")" class="dropdown-item notif-item @(!n.IsRead ? "notif-unread" : "")">
+                                    <div class="notif-dot bg-@n.Type"></div>
+                                    <div class="flex-grow-1 overflow-hidden">
+                                        <div class="text-sm fw-600 text-truncate">@n.Title</div>
+                                        <div class="text-xs text-muted text-truncate">@n.Message</div>
+                                        <div class="text-xs text-muted">@n.CreatedAt.ToString("dd/MM HH:mm")</div>
+                                    </div>
+                                </a>
+                            }
+                        }
+
+                        @if (!pendingForUser.Any() && !userNotifs.Any() && !recentLogs.Any())
+                        {
+                            <div class="text-center py-3 text-muted text-sm">
+                                <i class="fa-solid fa-bell-slash d-block mb-1"></i>Không có thông báo mới
+                            </div>
+                        }
+
+                        <div class="border-top px-3 py-2">
+                            <a asp-controller="Admin" asp-action="AuditLogs" class="text-xs text-primary text-decoration-none">Xem tất cả hoạt động →</a>
+                        </div>
+                    </div>
+                </div>
+
+                @* User dropdown *@
+                <div class="dropdown">
+                    <a href="#" class="d-flex align-items-center gap-2 text-decoration-none" data-bs-toggle="dropdown">
+                        <div class="user-avatar-sm">@currentUser.AvatarInitials</div>
+                        <span class="d-none d-lg-inline text-sm fw-medium">@currentUser.FullName.Split(' ').Last()</span>
+                        <i class="fa-solid fa-chevron-down text-muted d-none d-lg-inline" style="font-size:0.65rem"></i>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <li>
+                            <div class="px-3 py-2 border-bottom">
+                                <div class="fw-600 text-sm">@currentUser.FullName</div>
+                                <div class="text-xs text-muted">@currentUser.Email</div>
+                                <span class="badge bg-@TrainingManagementSystem.Helpers.StatusHelper.RoleBadge(currentUser.Role) badge-sm mt-1">@TrainingManagementSystem.Helpers.StatusHelper.RoleLabel(currentUser.Role)</span>
+                            </div>
+                        </li>
+                        <li><a class="dropdown-item py-2" asp-controller="Account" asp-action="SwitchAccount">
+                            <i class="fa-solid fa-right-left me-2 text-primary"></i>Đổi tài khoản demo
+                        </a></li>
+                        <li><a class="dropdown-item py-2" asp-controller="Account" asp-action="LoginPassword">
+                            <i class="fa-solid fa-key me-2 text-warning"></i>Đăng nhập bằng mật khẩu
+                        </a></li>
+                        <li><hr class="dropdown-divider my-1"></li>
+                        <li><a class="dropdown-item py-2 text-danger" asp-controller="Account" asp-action="Logout">
+                            <i class="fa-solid fa-sign-out me-2"></i>Đăng xuất
+                        </a></li>
+                    </ul>
+                </div>
+            </div>
+        </header>
+
+        <main class="page-content flex-grow-1 p-3 p-md-4">
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 mb-3" role="alert">
+                    <i class="fa-solid fa-circle-check flex-shrink-0"></i><div>@TempData["Success"]</div>
+                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 mb-3" role="alert">
+                    <i class="fa-solid fa-circle-exclamation flex-shrink-0"></i><div>@TempData["Error"]</div>
+                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            @if (TempData["Info"] != null)
+            {
+                <div class="alert alert-info alert-dismissible fade show d-flex align-items-center gap-2 mb-3" role="alert">
+                    <i class="fa-solid fa-circle-info flex-shrink-0"></i><div>@TempData["Info"]</div>
+                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            @RenderBody()
+        </main>
+
+        <footer class="page-footer text-center py-2 d-none d-md-block">
+            <small class="text-muted">© 2025 TrainSys Enterprise LMS &mdash; Demo Portfolio</small>
+        </footer>
+    </div>
+}
+else
+{
+    @RenderBody()
+}
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/site.js"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

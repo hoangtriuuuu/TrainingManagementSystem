@@ -1,0 +1,271 @@
+@model BatchDetailViewModel
+@{ ViewData["Title"] = Model.Batch.ClassName; ViewData["BreadcrumbParent"] = "Lớp học"; ViewData["BreadcrumbParentUrl"] = "/Batches"; }
+@{
+    var store = TrainingManagementSystem.Data.InMemoryDataStore.Instance;
+    var cu = ViewData["CurrentUser"] as TrainingManagementSystem.Models.User;
+}
+
+<div class="page-header">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <code class="text-muted text-xs">@Model.Batch.Code</code>
+            <span class="badge bg-@StatusHelper.BatchStatusBadge(Model.Batch.Status)">@StatusHelper.BatchStatusLabel(Model.Batch.Status)</span>
+        </div>
+        <h1 class="page-title">@Model.Batch.ClassName</h1>
+        <p class="page-subtitle">@Model.Course.Title · Giảng viên: @Model.TrainerName</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        @if (Model.CanOpenRegistration)
+        {
+            <form asp-controller="Batches" asp-action="OpenRegistration" method="post" class="d-inline">
+                @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Batch.Id" />
+                <button class="btn btn-success btn-sm" data-confirm="Mở đăng ký lớp học này?"><i class="fa-solid fa-door-open me-1"></i>Mở đăng ký</button>
+            </form>
+        }
+        @if (Model.CanCloseRegistration)
+        {
+            <form asp-controller="Batches" asp-action="CloseRegistration" method="post" class="d-inline">
+                @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Batch.Id" />
+                <button class="btn btn-warning btn-sm" data-confirm="Đóng đăng ký?"><i class="fa-solid fa-door-closed me-1"></i>Đóng đăng ký</button>
+            </form>
+        }
+        @if (Model.CanStart)
+        {
+            <form asp-controller="Batches" asp-action="StartBatch" method="post" class="d-inline">
+                @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Batch.Id" />
+                <button class="btn btn-primary btn-sm" data-confirm="Bắt đầu lớp học?"><i class="fa-solid fa-play me-1"></i>Bắt đầu lớp</button>
+            </form>
+        }
+        @if (Model.CanComplete)
+        {
+            <form asp-controller="Batches" asp-action="CompleteBatch" method="post" class="d-inline">
+                @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Batch.Id" />
+                <button class="btn btn-dark btn-sm" data-confirm="Đánh dấu hoàn thành lớp học?"><i class="fa-solid fa-flag-checkered me-1"></i>Hoàn thành</button>
+            </form>
+        }
+        @if (Model.Batch.Status == BatchStatus.OpenForRegistration && (cu?.Role == UserRole.Employee))
+        {
+            <form asp-controller="Enrollments" asp-action="Enroll" method="post" class="d-inline">
+                @Html.AntiForgeryToken()<input type="hidden" name="batchId" value="@Model.Batch.Id" />
+                <button class="btn btn-primary btn-sm" data-confirm="Đăng ký tham gia lớp học này?"><i class="fa-solid fa-user-plus me-1"></i>Đăng ký học</button>
+            </form>
+        }
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-icon blue"><i class="fa-solid fa-users"></i></div><div><div class="stat-value">@Model.Enrollments.Count</div><div class="stat-label">Học viên đã đăng ký</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-chair"></i></div><div><div class="stat-value">@Model.SeatsLeft</div><div class="stat-label">Chỗ trống còn lại</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-icon amber"><i class="fa-solid fa-calendar"></i></div><div><div class="stat-value">@Model.Sessions.Count</div><div class="stat-label">Buổi học</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-icon purple"><i class="fa-solid fa-check-double"></i></div><div><div class="stat-value">@Model.Enrollments.Count(e => e.Enrollment.Status == EnrollmentStatus.Completed)</div><div class="stat-label">Đã hoàn thành</div></div></div></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header"><i class="fa-solid fa-circle-info me-2 text-primary"></i>Thông tin lớp học</div>
+            <div class="card-body">
+                <dl class="row g-2 mb-0 text-sm">
+                    <dt class="col-5 text-muted">Thời gian</dt>
+                    <dd class="col-7">@Model.Batch.StartDate.ToString("dd/MM/yyyy") – @Model.Batch.EndDate.ToString("dd/MM/yyyy")</dd>
+                    <dt class="col-5 text-muted">Hạn đăng ký</dt>
+                    <dd class="col-7">@Model.Batch.RegistrationDeadline.ToString("dd/MM/yyyy")</dd>
+                    <dt class="col-5 text-muted">Hình thức</dt>
+                    <dd class="col-7">@StatusHelper.FormatLabel(Model.Batch.Format)</dd>
+                    <dt class="col-5 text-muted">Địa điểm</dt>
+                    <dd class="col-7">@(string.IsNullOrEmpty(Model.Batch.Location) ? "Chưa xác định" : Model.Batch.Location)</dd>
+                    <dt class="col-5 text-muted">Lịch học</dt>
+                    <dd class="col-7">@(string.IsNullOrEmpty(Model.Batch.Schedule) ? "Chưa xác định" : Model.Batch.Schedule)</dd>
+                    <dt class="col-5 text-muted">Chuyên cần tối thiểu</dt>
+                    <dd class="col-7">@Model.Batch.MinAttendanceRate%</dd>
+                    <dt class="col-5 text-muted">Điểm đạt</dt>
+                    <dd class="col-7">@Model.Batch.PassScore%</dd>
+                    <dt class="col-5 text-muted">Sĩ số tối đa</dt>
+                    <dd class="col-7">@Model.Batch.MaxEnrollments</dd>
+                </dl>
+            </div>
+        </div>
+
+        <!-- Sessions -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-calendar-days me-2 text-primary"></i>Buổi học</span>
+                @if (Model.CanAddSession)
+                {
+                    <button class="btn btn-xs btn-primary" data-bs-toggle="modal" data-bs-target="#addSessionModal"><i class="fa-solid fa-plus"></i></button>
+                }
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.Sessions.Any())
+                {
+                    <div class="empty-state py-3"><div class="empty-state-icon"><i class="fa-solid fa-calendar"></i></div><p class="text-sm">Chưa có buổi học</p></div>
+                }
+                else
+                {
+                    <div class="list-group list-group-flush">
+                        @foreach (var session in Model.Sessions)
+                        {
+                            <a asp-controller="Attendance" asp-action="Session" asp-route-id="@session.Id" class="list-group-item list-group-item-action py-3">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <div class="text-sm fw-600">@session.Title</div>
+                                        <div class="text-xs text-muted"><i class="fa-regular fa-calendar me-1"></i>@session.SessionDate.ToString("dd/MM/yyyy") @session.TimeSlot</div>
+                                    </div>
+                                    @if (session.IsCompleted)
+                                    { <span class="badge bg-success badge-sm">Đã điểm danh</span> }
+                                    else if (session.SessionDate.Date <= DateTime.Today)
+                                    { <span class="badge bg-warning badge-sm">Chờ điểm danh</span> }
+                                    else
+                                    { <span class="badge bg-secondary badge-sm">Sắp diễn ra</span> }
+                                </div>
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-users me-2 text-primary"></i>Danh sách học viên (@Model.Enrollments.Count)</span>
+            </div>
+            @if (!Model.Enrollments.Any())
+            {
+                <div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-user-plus"></i></div><p>Chưa có học viên đăng ký</p></div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead><tr><th>Học viên</th><th>Phòng ban</th><th>Chuyên cần</th><th>Điểm</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                        <tbody>
+                            @foreach (var row in Model.Enrollments)
+                            {
+                                <tr>
+                                    <td class="fw-600 text-sm">@row.StudentName</td>
+                                    <td class="text-xs text-muted">@row.DepartmentName</td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="progress flex-grow-1" style="min-width:50px">
+                                                <div class="progress-bar bg-@(row.AttendanceRate >= Model.Batch.MinAttendanceRate ? "success" : "danger")" style="width:@row.AttendanceRate%"></div>
+                                            </div>
+                                            <span class="text-xs">@row.AttendanceRate.ToString("F0")%</span>
+                                        </div>
+                                    </td>
+                                    <td class="text-sm">@(row.QuizScore.HasValue ? row.QuizScore.Value.ToString("F1") + "%" : "–")</td>
+                                    <td><span class="badge bg-@StatusHelper.EnrollmentStatusBadge(row.Enrollment.Status)">@StatusHelper.EnrollmentStatusLabel(row.Enrollment.Status)</span></td>
+                                    <td>
+                                        @if (row.CanApprove)
+                                        {
+                                            var approvalReq = store.Approvals.FirstOrDefault(a => a.Type == ApprovalType.EnrollmentApproval && a.ReferenceId == row.Enrollment.Id && a.Status == ApprovalStatus.Pending);
+                                            if (approvalReq != null)
+                                            {
+                                                <form asp-controller="Approvals" asp-action="ProcessEnrollmentApproval" method="post" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="approvalId" value="@approvalReq.Id" />
+                                                    <input type="hidden" name="approved" value="true" />
+                                                    <button class="btn btn-xs btn-success me-1" data-confirm="Duyệt đăng ký này?">Duyệt</button>
+                                                </form>
+                                                <button class="btn btn-xs btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejectEnrollModal" data-id="@approvalReq.Id">Từ chối</button>
+                                            }
+                                        }
+                                        @if (row.Enrollment.Status == EnrollmentStatus.InProgress && (cu?.Role == UserRole.HRManager || cu?.Role == UserRole.Admin || cu?.Role == UserRole.Trainer))
+                                        {
+                                            <form asp-controller="Enrollments" asp-action="Complete" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="enrollmentId" value="@row.Enrollment.Id" />
+                                                <button class="btn btn-xs btn-outline-success me-1" data-confirm="Đánh giá hoàn thành cho học viên này?">Đánh giá</button>
+                                            </form>
+                                        }
+                                        @if (row.Enrollment.Status == EnrollmentStatus.Completed && (cu?.Role == UserRole.HRManager || cu?.Role == UserRole.Admin))
+                                        {
+                                            var existingCert = store.Certificates.FirstOrDefault(c => c.EnrollmentId == row.Enrollment.Id);
+                                            if (existingCert == null)
+                                            {
+                                                <form asp-controller="Enrollments" asp-action="IssueCertificate" method="post" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="enrollmentId" value="@row.Enrollment.Id" />
+                                                    <button class="btn btn-xs btn-warning" data-confirm="Cấp chứng chỉ cho học viên này?"><i class="fa-solid fa-certificate me-1"></i>Cấp CC</button>
+                                                </form>
+                                            }
+                                            else
+                                            {
+                                                <a asp-controller="Certificates" asp-action="View" asp-route-id="@existingCert.Id" class="btn btn-xs btn-outline-success"><i class="fa-solid fa-certificate me-1"></i>Xem CC</a>
+                                            }
+                                        }
+                                        @if (!string.IsNullOrEmpty(row.Enrollment.FailReason))
+                                        {
+                                            <button class="btn btn-xs btn-outline-danger ms-1" data-bs-toggle="tooltip" title="@row.Enrollment.FailReason"><i class="fa-solid fa-circle-info"></i></button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Add Session Modal -->
+<div class="modal fade" id="addSessionModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <form asp-controller="Batches" asp-action="AddSession" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="batchId" value="@Model.Batch.Id" />
+            <div class="modal-header"><h5 class="modal-title">Thêm buổi học mới</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Tên buổi học <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" name="title" required placeholder="Vd: Buổi 4 - LINQ cơ bản" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Ngày học <span class="text-danger">*</span></label>
+                    <input type="date" class="form-control" name="sessionDate" required value="@DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Ca học</label>
+                    <select class="form-select" name="timeSlot">
+                        <option>08:00-11:00</option><option>09:00-12:00</option><option selected>14:00-17:00</option><option>18:00-21:00</option><option>19:00-21:00</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-primary btn-sm">Thêm buổi học</button>
+            </div>
+        </form>
+    </div></div>
+</div>
+
+<!-- Reject Enrollment Modal -->
+<div class="modal fade" id="rejectEnrollModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <form asp-controller="Approvals" asp-action="ProcessEnrollmentApproval" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="approvalId" id="rejectEnrollId" />
+            <input type="hidden" name="approved" value="false" />
+            <div class="modal-header"><h5 class="modal-title">Từ chối đăng ký</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <label class="form-label">Lý do từ chối <span class="text-danger">*</span></label>
+                <textarea class="form-control" name="reason" rows="3" required placeholder="Nhập lý do từ chối đăng ký..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-danger btn-sm">Từ chối</button>
+            </div>
+        </form>
+    </div></div>
+</div>
+@section Scripts {
+<script>
+document.getElementById('rejectEnrollModal')?.addEventListener('show.bs.modal', function(e) {
+    document.getElementById('rejectEnrollId').value = e.relatedTarget.dataset.id;
+});
+// Init tooltips
+document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
+</script>
+}

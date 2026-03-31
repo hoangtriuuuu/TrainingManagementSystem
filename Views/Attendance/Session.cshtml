@@ -1,0 +1,99 @@
+@model AttendanceViewModel
+@{ ViewData["Title"] = "Điểm danh - " + Model.Session.Title; ViewData["BreadcrumbParent"] = "Lớp học"; ViewData["BreadcrumbParentUrl"] = "/Batches"; }
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-clipboard-check me-2 text-primary"></i>@Model.Session.Title</h1>
+        <p class="page-subtitle">@Model.Course.Title · @Model.Batch.ClassName · @Model.Session.SessionDate.ToString("dddd, dd/MM/yyyy") @Model.Session.TimeSlot</p>
+    </div>
+    <div>
+        @if (Model.Session.IsCompleted)
+        { <span class="badge bg-success fs-6">✓ Đã điểm danh xong</span> }
+    </div>
+</div>
+
+@if (Model.Session.IsCompleted)
+{
+    <div class="alert alert-info"><i class="fa-solid fa-lock me-2"></i>Buổi học này đã được điểm danh và khoá. Bạn chỉ có thể xem, không thể chỉnh sửa.</div>
+}
+
+<form asp-controller="Attendance" asp-action="SaveAttendance" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="sessionId" value="@Model.Session.Id" />
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="fa-solid fa-users me-2 text-primary"></i>Danh sách học viên (@Model.Records.Count)</span>
+            @if (!Model.Session.IsCompleted)
+            {
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-success" onclick="markAll('Present')">Tất cả có mặt</button>
+                    <button type="submit" class="btn btn-sm btn-primary"><i class="fa-solid fa-save me-1"></i>Lưu điểm danh</button>
+                </div>
+            }
+        </div>
+        @if (!Model.Records.Any())
+        {
+            <div class="empty-state py-4"><div class="empty-state-icon"><i class="fa-solid fa-user-slash"></i></div><p>Không có học viên nào để điểm danh</p></div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead><tr><th>#</th><th>Học viên</th><th>Phòng ban</th><th>Trạng thái điểm danh</th><th>Ghi chú</th></tr></thead>
+                    <tbody>
+                        @{ int i = 1; }
+                        @foreach (var row in Model.Records)
+                        {
+                            <tr>
+                                <td class="text-muted text-sm">@i</td>
+                                <td class="fw-600 text-sm">@row.StudentName</td>
+                                <td class="text-xs text-muted">@row.DepartmentName</td>
+                                <td>
+                                    <input type="hidden" name="statuses[@row.Record.Id]" id="status_@row.Record.Id" value="@row.Record.Status.ToString()" />
+                                    <div class="d-flex gap-1 flex-wrap" id="btns_@row.Record.Id">
+                                        @foreach (AttendanceStatus s in Enum.GetValues(typeof(AttendanceStatus)))
+                                        {
+                                            var c = s switch { AttendanceStatus.Present => "success", AttendanceStatus.Late => "warning", AttendanceStatus.Excused => "info", _ => "danger" };
+                                            <button type="button" class="btn btn-xs @(row.Record.Status == s ? "btn-" + c : "btn-outline-" + c) attendance-btn @(Model.Session.IsCompleted ? "disabled" : "")"
+                                                onclick="setStatus(@row.Record.Id, '@s', '@c', this)">@StatusHelper.AttendanceLabel(s)</button>
+                                        }
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (row.Record.CheckedAt.HasValue)
+                                    { <span class="text-xs text-muted">@row.Record.CheckedAt.Value.ToString("HH:mm")</span> }
+                                </td>
+                            </tr>
+                            i++;
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (!Model.Session.IsCompleted)
+            {
+                <div class="card-footer d-flex justify-content-end">
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-save me-2"></i>Lưu điểm danh</button>
+                </div>
+            }
+        }
+    </div>
+</form>
+@section Scripts {
+<script>
+function setStatus(recordId, status, color, btn) {
+    document.getElementById('status_' + recordId).value = status;
+    const btns = document.getElementById('btns_' + recordId).querySelectorAll('.attendance-btn');
+    btns.forEach(b => {
+        b.className = b.className.replace(/btn-(success|warning|info|danger)\b/, c => 'btn-outline-' + c.split('-')[1]);
+    });
+    btn.className = btn.className.replace('btn-outline-' + color, 'btn-' + color);
+}
+function markAll(status) {
+    document.querySelectorAll('[id^="status_"]').forEach(inp => {
+        const id = inp.id.replace('status_', '');
+        const btns = document.getElementById('btns_' + id).querySelectorAll('.attendance-btn');
+        btns.forEach(b => b.click && b.textContent.trim() === (status === 'Present' ? 'Có mặt' : status) && b.click());
+    });
+}
+</script>
+}

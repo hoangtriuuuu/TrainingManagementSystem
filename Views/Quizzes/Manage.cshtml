@@ -1,0 +1,108 @@
+@{ ViewData["Title"] = "Quản lý Quiz"; }
+@{
+    var quizzes = ViewBag.Quizzes as List<TrainingManagementSystem.Models.Quiz> ?? new();
+    var courses = ViewBag.Courses as List<TrainingManagementSystem.Models.Course> ?? new();
+    var store = TrainingManagementSystem.Data.InMemoryDataStore.Instance;
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-clipboard-question me-2 text-primary"></i>Quản lý Quiz</h1>
+        <p class="page-subtitle">Tạo và quản lý bài kiểm tra cho các khóa học</p>
+    </div>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createQuizModal">
+        <i class="fa-solid fa-plus me-1"></i>Tạo Quiz mới
+    </button>
+</div>
+
+@if (!quizzes.Any())
+{
+    <div class="empty-state card py-5">
+        <div class="empty-state-icon"><i class="fa-solid fa-clipboard-question"></i></div>
+        <p>Chưa có quiz nào. Hãy tạo quiz đầu tiên!</p>
+        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createQuizModal">Tạo Quiz</button>
+    </div>
+}
+else
+{
+    <div class="table-card">
+        <table class="table mb-0">
+            <thead><tr><th>Tên Quiz</th><th>Khóa học</th><th>Số câu</th><th>Thời gian</th><th>Điểm đạt</th><th>Làm lại</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var quiz in quizzes)
+                {
+                    var course = courses.FirstOrDefault(c => c.Id == quiz.CourseId);
+                    <tr>
+                        <td class="fw-600 text-sm">@quiz.Title</td>
+                        <td class="text-sm text-muted">@(course?.Title ?? "–")</td>
+                        <td class="text-sm">@quiz.Questions.Count câu</td>
+                        <td class="text-sm">@quiz.TimeLimitMinutes phút</td>
+                        <td class="text-sm">@quiz.PassScore%</td>
+                        <td class="text-sm">tối đa @quiz.MaxAttempts lần</td>
+                        <td class="d-flex gap-1">
+                            <a asp-action="QuizDetail" asp-route-id="@quiz.Id" class="btn btn-xs btn-outline-primary">
+                                <i class="fa-solid fa-edit me-1"></i>Quản lý
+                            </a>
+                            <form asp-action="DeleteQuiz" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@quiz.Id" />
+                                <button class="btn btn-xs btn-outline-danger" data-confirm="Xóa quiz '@quiz.Title'? Hành động này không thể hoàn tác.">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<!-- Create Quiz Modal -->
+<div class="modal fade" id="createQuizModal" tabindex="-1">
+    <div class="modal-dialog modal-lg"><div class="modal-content">
+        <form asp-action="CreateQuiz" method="post">
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa-solid fa-plus me-2"></i>Tạo Quiz mới</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label fw-500">Khóa học <span class="text-danger">*</span></label>
+                        <select name="courseId" class="form-select" required>
+                            <option value="">-- Chọn khóa học --</option>
+                            @foreach (var c in courses)
+                            { <option value="@c.Id">@c.Title</option> }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-500">Tên Quiz <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="title" required placeholder="Vd: Kiểm tra cuối khóa..." />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-500">Mô tả</label>
+                        <input type="text" class="form-control" name="description" placeholder="Mô tả ngắn về bài kiểm tra..." />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-500">Thời gian (phút)</label>
+                        <input type="number" class="form-control" name="timeLimitMinutes" value="30" min="5" max="180" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-500">Điểm đạt (%)</label>
+                        <input type="number" class="form-control" name="passScore" value="70" min="0" max="100" step="5" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-500">Số lần làm lại tối đa</label>
+                        <input type="number" class="form-control" name="maxAttempts" value="3" min="1" max="10" />
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-save me-1"></i>Tạo Quiz</button>
+            </div>
+        </form>
+    </div></div>
+</div>

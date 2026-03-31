@@ -1,0 +1,76 @@
+@model BatchListViewModel
+@{ ViewData["Title"] = "Danh sách Lớp học"; }
+@{
+    var cu = ViewData["CurrentUser"] as TrainingManagementSystem.Models.User;
+}
+
+<div class="page-header">
+    <div><h1 class="page-title"><i class="fa-solid fa-chalkboard-user me-2 text-primary"></i>Lớp học</h1>
+    <p class="page-subtitle">Quản lý các lớp học và theo dõi tiến độ</p></div>
+    @if (cu?.Role == UserRole.HRManager || cu?.Role == UserRole.Admin)
+    {
+        <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus me-2"></i>Tạo lớp học mới</a>
+    }
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-md-6">
+                <select class="form-select form-select-sm" name="courseId" onchange="this.form.submit()">
+                    <option value="">Tất cả khóa học</option>
+                    @foreach (var c in Model.Courses)
+                    {
+                        <option value="@c.Id" selected="@(Model.CourseIdFilter == c.Id)">@c.Title</option>
+                    }
+                </select>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (!Model.Batches.Any())
+{
+    <div class="empty-state card py-5"><div class="empty-state-icon"><i class="fa-solid fa-school"></i></div><p>Không có lớp học nào</p></div>
+}
+else
+{
+    <div class="table-card">
+        <table class="table mb-0">
+            <thead><tr><th>Lớp học</th><th>Khóa học</th><th>Giảng viên</th><th>Thời gian</th><th>Học viên</th><th>Chỗ trống</th><th>Trạng thái</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var row in Model.Batches)
+                {
+                    <tr>
+                        <td>
+                            <div class="fw-600 text-sm">@row.Batch.ClassName</div>
+                            <div class="text-xs text-muted"><code>@row.Batch.Code</code></div>
+                        </td>
+                        <td class="text-sm">@row.CourseName</td>
+                        <td class="text-sm">@row.TrainerName</td>
+                        <td class="text-xs">@row.Batch.StartDate.ToString("dd/MM") – @row.Batch.EndDate.ToString("dd/MM/yyyy")</td>
+                        <td class="text-sm">@row.EnrollmentCount / @row.Batch.MaxEnrollments</td>
+                        <td>
+                            @if (row.SeatsLeft == 0)
+                            { <span class="badge bg-danger">Hết chỗ</span> }
+                            else
+                            { <span class="badge bg-success">@row.SeatsLeft chỗ trống</span> }
+                        </td>
+                        <td><span class="badge bg-@StatusHelper.BatchStatusBadge(row.Batch.Status)">@StatusHelper.BatchStatusLabel(row.Batch.Status)</span></td>
+                        <td>
+                            <a asp-action="Details" asp-route-id="@row.Batch.Id" class="btn btn-xs btn-outline-primary">Chi tiết</a>
+                            @if (row.Batch.Status == BatchStatus.OpenForRegistration && cu?.Role == UserRole.Employee)
+                            {
+                                <form asp-controller="Enrollments" asp-action="Enroll" method="post" class="d-inline ms-1">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="batchId" value="@row.Batch.Id" />
+                                    <button class="btn btn-xs btn-primary" data-confirm="Đăng ký lớp này?">Đăng ký</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

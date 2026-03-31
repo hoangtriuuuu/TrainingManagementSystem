@@ -1,0 +1,118 @@
+@model CertificateVerifyViewModel
+@{ ViewData["Title"] = "Xác minh Chứng chỉ"; Layout = "_Layout"; }
+
+<div style="max-width:600px;margin:0 auto">
+    <div class="page-header">
+        <div>
+            <h1 class="page-title"><i class="fa-solid fa-shield-check me-2 text-success"></i>Xác minh Chứng chỉ</h1>
+            <p class="page-subtitle">Nhập mã xác minh để kiểm tra tính hợp lệ của chứng chỉ</p>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="d-flex gap-2">
+                <input type="text" class="form-control" name="code" value="@Model.VerificationCode"
+                       placeholder="Nhập mã xác minh hoặc mã chứng chỉ... (VD: VRF-A1B2C3D4)"
+                       style="font-family:monospace" />
+                <button type="submit" class="btn btn-primary" style="white-space:nowrap">
+                    <i class="fa-solid fa-search me-1"></i>Xác minh
+                </button>
+            </form>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.VerificationCode))
+    {
+        @if (Model.IsValid && Model.Certificate != null)
+        {
+            var store = TrainingManagementSystem.Data.InMemoryDataStore.Instance;
+            var batch = store.Batches.FirstOrDefault(b => b.Id == Model.Certificate.BatchId);
+            <div class="card border-success">
+                <div class="card-header bg-success text-white d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-circle-check fs-5"></i>
+                    <div>
+                        <div class="fw-700">Chứng chỉ hợp lệ</div>
+                        <div style="font-size:0.8rem;opacity:0.85">Đã được xác minh bởi TrainSys</div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="text-xs text-muted mb-1">HỌ VÀ TÊN</div>
+                            <div class="fw-700">@Model.Recipient?.FullName</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-xs text-muted mb-1">KHÓA HỌC</div>
+                            <div class="fw-700">@Model.Course?.Title</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-xs text-muted mb-1">MÃ CHỨNG CHỈ</div>
+                            <code class="text-sm">@Model.Certificate.CertificateCode</code>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-xs text-muted mb-1">NGÀY CẤP</div>
+                            <div class="fw-600">@Model.Certificate.IssuedAt.ToString("dd/MM/yyyy")</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-xs text-muted mb-1">ĐIỂM ĐẠT ĐƯỢC</div>
+                            <div class="fw-700 text-primary fs-5">@Model.Certificate.FinalScore.ToString("F1")%</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-xs text-muted mb-1">LỚP HỌC</div>
+                            <div class="fw-600">@(batch?.ClassName ?? "N/A")</div>
+                        </div>
+                    </div>
+                    <div class="divider"></div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="verify-badge">
+                            <i class="fa-solid fa-shield-check"></i>
+                            <span>Được cấp bởi TrainSys Enterprise LMS</span>
+                        </div>
+                        <a asp-action="View" asp-route-id="@Model.Certificate.Id" class="btn btn-sm btn-outline-primary">
+                            <i class="fa-solid fa-certificate me-1"></i>Xem chứng chỉ
+                        </a>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="card border-danger">
+                <div class="card-header bg-danger text-white d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-circle-xmark fs-5"></i>
+                    <div>
+                        <div class="fw-700">Chứng chỉ không hợp lệ</div>
+                        <div style="font-size:0.8rem;opacity:0.85">Không tìm thấy hoặc đã thu hồi</div>
+                    </div>
+                </div>
+                <div class="card-body text-center py-4">
+                    <div style="font-size:3rem;color:#dc2626;opacity:0.5;margin-bottom:1rem"><i class="fa-solid fa-ban"></i></div>
+                    <p class="fw-600 text-danger">@(Model.ErrorMessage ?? "Mã xác minh không tồn tại trong hệ thống.")</p>
+                    <p class="text-sm text-muted">Kiểm tra lại mã xác minh hoặc liên hệ Ban Đào tạo nếu cần hỗ trợ.</p>
+                </div>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="card bg-surface">
+            <div class="card-body text-center py-5">
+                <div style="font-size:3.5rem;color:#94a3b8;margin-bottom:1rem"><i class="fa-solid fa-shield-halved"></i></div>
+                <p class="fw-600 text-muted">Nhập mã xác minh để kiểm tra chứng chỉ</p>
+                <p class="text-sm text-muted">Mã xác minh có dạng <code>VRF-XXXXXXXX</code><br/>và được in trên mỗi chứng chỉ</p>
+                <div class="mt-3">
+                    <p class="text-xs text-muted">Mã mẫu để thử nghiệm:</p>
+                    <div class="d-flex gap-2 justify-content-center flex-wrap">
+                        @foreach (var cert in TrainingManagementSystem.Data.InMemoryDataStore.Instance.Certificates.Take(3))
+                        {
+                            <a href="/Certificates/Verify?code=@cert.VerificationCode" class="badge bg-light text-dark border" style="font-family:monospace">
+                                @cert.VerificationCode
+                            </a>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>

@@ -1,0 +1,202 @@
+@model ReportViewModel
+@{ ViewData["Title"] = "Báo cáo & Thống kê"; }
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-chart-bar me-2 text-primary"></i>Báo cáo & Thống kê</h1>
+        <p class="page-subtitle">Tổng hợp dữ liệu đào tạo · Cập nhật: @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
+    </div>
+    <button onclick="window.print()" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-print me-1"></i>In báo cáo</button>
+</div>
+
+<!-- KPIs -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card text-center p-4">
+            <div style="font-size:3rem;font-weight:700;font-family:'Sora',sans-serif;color:#2563EB">@Model.OverallCompletionRate.ToString("F1")%</div>
+            <div class="text-muted text-sm">Tỷ lệ hoàn thành khóa học</div>
+            <div class="progress mt-2"><div class="progress-bar bg-primary" style="width:@Model.OverallCompletionRate%"></div></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center p-4">
+            <div style="font-size:3rem;font-weight:700;font-family:'Sora',sans-serif;color:#16a34a">@Model.OverallPassRate.ToString("F1")%</div>
+            <div class="text-muted text-sm">Tỷ lệ đạt bài kiểm tra</div>
+            <div class="progress mt-2"><div class="progress-bar bg-success" style="width:@Model.OverallPassRate%"></div></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center p-4">
+            <div style="font-size:3rem;font-weight:700;font-family:'Sora',sans-serif;color:#0d9488">@Model.OverallAttendanceRate.ToString("F1")%</div>
+            <div class="text-muted text-sm">Tỷ lệ tham dự buổi học</div>
+            <div class="progress mt-2"><div class="progress-bar bg-info" style="width:@Model.OverallAttendanceRate%"></div></div>
+        </div>
+    </div>
+</div>
+
+<!-- Course completion report -->
+<div class="card mb-4">
+    <div class="card-header d-flex align-items-center gap-2 fw-600">
+        <i class="fa-solid fa-chart-line text-primary"></i>Báo cáo hoàn thành theo khóa học
+    </div>
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Khóa học</th>
+                    <th>Cấp độ</th>
+                    <th>Tổng đăng ký</th>
+                    <th>Hoàn thành</th>
+                    <th>Không đạt</th>
+                    <th>Tỷ lệ hoàn thành</th>
+                    <th>Điểm TB</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.CompletionReport.Where(r => r.TotalEnrolled > 0))
+                {
+                    <tr>
+                        <td>
+                            <div class="fw-600 text-sm">@row.Course.Title</div>
+                            <div class="text-xs text-muted"><code>@row.Course.Code</code></div>
+                        </td>
+                        <td><span class="badge bg-@StatusHelper.LevelBadge(row.Course.Level)">@StatusHelper.LevelLabel(row.Course.Level)</span></td>
+                        <td class="text-sm">@row.TotalEnrolled</td>
+                        <td>
+                            <span class="fw-700 text-success">@row.TotalCompleted</span>
+                        </td>
+                        <td>
+                            <span class="fw-700 text-danger">@row.TotalFailed</span>
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="progress flex-grow-1" style="min-width:80px">
+                                    <div class="progress-bar @(row.CompletionRate >= 70 ? "bg-success" : row.CompletionRate >= 50 ? "bg-warning" : "bg-danger")"
+                                         style="width:@row.CompletionRate%"></div>
+                                </div>
+                                <span class="text-sm fw-600">@row.CompletionRate.ToString("F0")%</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="fw-700 @(row.AvgScore >= 70 ? "text-success" : "text-danger")">
+                                @(row.AvgScore > 0 ? row.AvgScore.ToString("F1") + "%" : "–")
+                            </span>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- Incomplete enrollments -->
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header fw-600 d-flex align-items-center gap-2">
+                <i class="fa-solid fa-hourglass-half text-warning"></i>
+                Học viên đang học chưa hoàn thành (@Model.IncompleteEnrollments.Count)
+            </div>
+            @if (!Model.IncompleteEnrollments.Any())
+            {
+                <div class="empty-state py-4"><div class="empty-state-icon"><i class="fa-solid fa-check-circle"></i></div><p class="text-sm">Tất cả học viên đã hoàn thành!</p></div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead><tr><th>Học viên</th><th>Chuyên cần</th><th>Điểm</th></tr></thead>
+                        <tbody>
+                            @foreach (var row in Model.IncompleteEnrollments)
+                            {
+                                <tr>
+                                    <td class="text-sm fw-500">@row.StudentName</td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-1">
+                                            <div class="progress flex-grow-1" style="min-width:40px"><div class="progress-bar bg-@(row.AttendanceRate >= 80 ? "success" : "warning")" style="width:@row.AttendanceRate%"></div></div>
+                                            <span class="text-xs">@row.AttendanceRate.ToString("F0")%</span>
+                                        </div>
+                                    </td>
+                                    <td class="text-sm">@(row.QuizScore.HasValue ? row.QuizScore.Value.ToString("F1")+"%" : "–")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Open batches -->
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header fw-600 d-flex align-items-center gap-2">
+                <i class="fa-solid fa-door-open text-success"></i>
+                Lớp đang mở đăng ký (@Model.OpenBatches.Count)
+            </div>
+            @if (!Model.OpenBatches.Any())
+            {
+                <div class="empty-state py-4"><div class="empty-state-icon"><i class="fa-solid fa-door-closed"></i></div><p class="text-sm">Không có lớp nào đang mở đăng ký</p></div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead><tr><th>Lớp học</th><th>Khóa học</th><th>Đã đăng ký</th><th>Chỗ trống</th></tr></thead>
+                        <tbody>
+                            @foreach (var row in Model.OpenBatches)
+                            {
+                                <tr>
+                                    <td>
+                                        <a asp-controller="Batches" asp-action="Details" asp-route-id="@row.Batch.Id" class="text-sm fw-600 text-decoration-none">@row.Batch.ClassName</a>
+                                    </td>
+                                    <td class="text-xs text-muted">@row.CourseName</td>
+                                    <td class="text-sm">@row.EnrollmentCount</td>
+                                    <td>
+                                        @if (row.SeatsLeft <= 5)
+                                        { <span class="badge bg-danger">@row.SeatsLeft còn lại</span> }
+                                        else
+                                        { <span class="badge bg-success">@row.SeatsLeft chỗ</span> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Issued certificates -->
+<div class="card mt-3">
+    <div class="card-header fw-600 d-flex align-items-center justify-content-between">
+        <span class="d-flex align-items-center gap-2"><i class="fa-solid fa-certificate text-warning"></i>Chứng chỉ đã cấp (@Model.IssuedCertificates.Count)</span>
+        <a asp-controller="Certificates" asp-action="Index" class="btn btn-sm btn-outline-secondary">Xem tất cả</a>
+    </div>
+    @{
+        var store = TrainingManagementSystem.Data.InMemoryDataStore.Instance;
+    }
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead><tr><th>Mã CC</th><th>Học viên</th><th>Khóa học</th><th>Điểm</th><th>Ngày cấp</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var cert in Model.IssuedCertificates.OrderByDescending(c => c.IssuedAt).Take(10))
+                {
+                    var user = store.Users.FirstOrDefault(u => u.Id == cert.UserId);
+                    var course = store.Courses.FirstOrDefault(c => c.Id == cert.CourseId);
+                    <tr>
+                        <td><code class="text-xs">@cert.CertificateCode</code></td>
+                        <td class="text-sm fw-500">@(user?.FullName ?? "N/A")</td>
+                        <td class="text-sm">@(course?.Title ?? "N/A")</td>
+                        <td><span class="fw-700 text-primary">@cert.FinalScore.ToString("F1")%</span></td>
+                        <td class="text-sm text-muted">@cert.IssuedAt.ToString("dd/MM/yyyy")</td>
+                        <td>
+                            <a asp-controller="Certificates" asp-action="View" asp-route-id="@cert.Id" class="btn btn-xs btn-outline-primary">Xem</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

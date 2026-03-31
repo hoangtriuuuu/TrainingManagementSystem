@@ -1,0 +1,126 @@
+@model EmployeeDashboardViewModel
+@{ ViewData["Title"] = "Dashboard Nhân viên"; }
+
+<div class="page-header">
+    <div><h1 class="page-title"><i class="fa-solid fa-gauge me-2 text-primary"></i>Dashboard Học viên</h1>
+    <p class="page-subtitle">Theo dõi tiến độ học tập và chứng chỉ của bạn</p></div>
+    <a asp-controller="Courses" asp-action="Index" class="btn btn-primary btn-sm"><i class="fa-solid fa-search me-1"></i>Tìm khóa học</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon blue"><i class="fa-solid fa-book-open"></i></div><div><div class="stat-value">@Model.MyEnrollments.Count</div><div class="stat-label">Đã đăng ký</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-check-circle"></i></div><div><div class="stat-value">@Model.MyEnrollments.Count(e => e.Enrollment.Status == EnrollmentStatus.Completed)</div><div class="stat-label">Hoàn thành</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon amber"><i class="fa-solid fa-certificate"></i></div><div><div class="stat-value">@Model.MyCertificates.Count</div><div class="stat-label">Chứng chỉ</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon red"><i class="fa-solid fa-bell"></i></div><div><div class="stat-value">@Model.UnreadCount</div><div class="stat-label">Thông báo mới</div></div></div></div>
+</div>
+
+@if (Model.UnreadNotifications.Any())
+{
+    <div class="mb-3">
+        @foreach (var notif in Model.UnreadNotifications)
+        {
+            <div class="alert alert-@notif.Type alert-dismissible fade show d-flex gap-2 align-items-start py-2 mb-2" role="alert">
+                <i class="fa-solid fa-bell mt-1 flex-shrink-0"></i>
+                <div><strong>@notif.Title</strong><br/><span class="text-sm">@notif.Message</span></div>
+                <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
+            </div>
+        }
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header"><i class="fa-solid fa-graduation-cap me-2 text-primary"></i>Khóa học của tôi</div>
+            @if (!Model.MyEnrollments.Any())
+            {
+                <div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-book-open"></i></div><p>Bạn chưa đăng ký khóa học nào</p><a asp-controller="Courses" asp-action="Index" class="btn btn-primary btn-sm">Khám phá khóa học</a></div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead><tr><th>Khóa học</th><th>Lớp</th><th>Chuyên cần</th><th>Điểm</th><th>Trạng thái</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var s in Model.MyEnrollments)
+                            {
+                                <tr>
+                                    <td class="fw-600 text-sm">@s.Course?.Title</td>
+                                    <td class="text-sm text-muted">@s.Batch?.ClassName</td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="progress flex-grow-1" style="min-width:60px">
+                                                <div class="progress-bar bg-@(s.AttendanceRate >= 80 ? "success" : "danger")" style="width:@(s.AttendanceRate)%"></div>
+                                            </div>
+                                            <span class="text-xs">@s.AttendanceRate.ToString("F0")%</span>
+                                        </div>
+                                    </td>
+                                    <td class="text-sm">@(s.QuizScore.HasValue ? s.QuizScore.Value.ToString("F1") + "%" : "-")</td>
+                                    <td><span class="badge bg-@StatusHelper.EnrollmentStatusBadge(s.Enrollment.Status)">@StatusHelper.EnrollmentStatusLabel(s.Enrollment.Status)</span></td>
+                                    <td>
+                                        @if (s.Enrollment.Status == EnrollmentStatus.Approved || s.Enrollment.Status == EnrollmentStatus.InProgress)
+                                        {
+                                            var quiz = s.Course?.Quizzes.FirstOrDefault();
+                                            if (quiz != null)
+                                            { <a asp-controller="Quizzes" asp-action="Take" asp-route-quizId="@quiz.Id" asp-route-enrollmentId="@s.Enrollment.Id" class="btn btn-xs btn-primary">Làm quiz</a> }
+                                        }
+                                        @if (s.Enrollment.Status == EnrollmentStatus.Completed)
+                                        {
+                                            var cert = TrainingManagementSystem.Data.InMemoryDataStore.Instance.Certificates.FirstOrDefault(c => c.EnrollmentId == s.Enrollment.Id);
+                                            if (cert != null)
+                                            { <a asp-controller="Certificates" asp-action="View" asp-route-id="@cert.Id" class="btn btn-xs btn-success"><i class="fa-solid fa-certificate me-1"></i>Xem chứng chỉ</a> }
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header"><i class="fa-solid fa-certificate me-2 text-amber" style="color:#d97706"></i>Chứng chỉ của tôi</div>
+            <div class="card-body p-0">
+                @if (!Model.MyCertificates.Any())
+                {
+                    <div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-certificate"></i></div><p class="text-sm">Chưa có chứng chỉ nào</p></div>
+                }
+                else
+                {
+                    var store = TrainingManagementSystem.Data.InMemoryDataStore.Instance;
+                    <div class="list-group list-group-flush">
+                        @foreach (var cert in Model.MyCertificates)
+                        {
+                            var course = store.Courses.FirstOrDefault(c => c.Id == cert.CourseId);
+                            <a asp-controller="Certificates" asp-action="View" asp-route-id="@cert.Id" class="list-group-item list-group-item-action py-3">
+                                <div class="d-flex align-items-start gap-2">
+                                    <i class="fa-solid fa-certificate text-warning mt-1"></i>
+                                    <div>
+                                        <div class="text-sm fw-600">@course?.Title</div>
+                                        <div class="text-xs text-muted">@cert.IssuedAt.ToString("dd/MM/yyyy") · Điểm: @cert.FinalScore.ToString("F1")%</div>
+                                    </div>
+                                </div>
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header"><i class="fa-solid fa-star me-2 text-primary"></i>Khóa học đề xuất</div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush">
+                    @foreach (var c in Model.AvailableCourses.Take(4))
+                    {
+                        <a asp-controller="Courses" asp-action="Details" asp-route-id="@c.Id" class="list-group-item list-group-item-action py-2">
+                            <div class="text-sm fw-600">@c.Title</div>
+                            <div class="text-xs text-muted"><span class="badge bg-@StatusHelper.LevelBadge(c.Level) badge-sm">@StatusHelper.LevelLabel(c.Level)</span> · @c.DurationHours giờ</div>
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

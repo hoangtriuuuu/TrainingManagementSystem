@@ -1,0 +1,179 @@
+@{ ViewData["Title"] = "Quản lý câu hỏi"; ViewData["BreadcrumbParent"] = "Quiz"; ViewData["BreadcrumbParentUrl"] = "/Quizzes/Manage"; }
+@{
+    var quiz = ViewBag.Quiz as TrainingManagementSystem.Models.Quiz;
+    var course = ViewBag.Course as TrainingManagementSystem.Models.Course;
+    if (quiz == null) { return; }
+}
+
+<div class="page-header">
+    <div>
+        <div class="text-xs text-muted mb-1">@course?.Title</div>
+        <h1 class="page-title"><i class="fa-solid fa-clipboard-question me-2 text-primary"></i>@quiz.Title</h1>
+        <p class="page-subtitle">
+            @quiz.Questions.Count câu · @quiz.TimeLimitMinutes phút ·
+            Điểm đạt: @quiz.PassScore% · Làm lại tối đa: @quiz.MaxAttempts lần
+        </p>
+    </div>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addQuestionModal">
+        <i class="fa-solid fa-plus me-1"></i>Thêm câu hỏi
+    </button>
+</div>
+
+@if (!quiz.Questions.Any())
+{
+    <div class="empty-state card py-5">
+        <div class="empty-state-icon"><i class="fa-solid fa-question-circle"></i></div>
+        <p>Quiz chưa có câu hỏi nào.</p>
+        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addQuestionModal">
+            <i class="fa-solid fa-plus me-1"></i>Thêm câu hỏi đầu tiên
+        </button>
+    </div>
+}
+else
+{
+    int qNum = 1;
+    @foreach (var q in quiz.Questions.OrderBy(q => q.Order))
+    {
+        <div class="card mb-3">
+            <div class="card-header d-flex align-items-center justify-content-between py-2">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="question-number">@qNum</div>
+                    <span class="badge bg-secondary badge-sm">@TrainingManagementSystem.Helpers.StatusHelper.QuestionTypeLabel(q.Type)</span>
+                    <span class="text-xs text-muted">@q.Points điểm</span>
+                </div>
+                <form asp-action="DeleteQuestion" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="questionId" value="@q.Id" />
+                    <input type="hidden" name="quizId" value="@quiz.Id" />
+                    <button class="btn btn-xs btn-outline-danger" data-confirm="Xóa câu hỏi này?">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </form>
+            </div>
+            <div class="card-body">
+                <p class="fw-600 text-sm mb-3">@q.QuestionText</p>
+                <div class="d-flex flex-column gap-1">
+                    @foreach (var opt in q.Options)
+                    {
+                        <div class="d-flex align-items-center gap-2 p-2 rounded @(opt.IsCorrect ? "bg-success bg-opacity-10 border border-success" : "bg-light")">
+                            <span class="fw-700 @(opt.IsCorrect ? "text-success" : "text-muted")" style="min-width:20px">@opt.OptionLabel.</span>
+                            <span class="text-sm flex-grow-1">@opt.OptionText</span>
+                            @if (opt.IsCorrect) { <i class="fa-solid fa-check-circle text-success"></i> }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        qNum++;
+    }
+}
+
+<!-- Add Question Modal -->
+<div class="modal fade" id="addQuestionModal" tabindex="-1">
+    <div class="modal-dialog modal-lg"><div class="modal-content">
+        <form asp-action="AddQuestion" method="post" id="addQuestionForm">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="quizId" value="@quiz.Id" />
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa-solid fa-plus me-2"></i>Thêm câu hỏi mới</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label class="form-label fw-500">Nội dung câu hỏi <span class="text-danger">*</span></label>
+                        <textarea class="form-control" name="questionText" rows="2" required placeholder="Nhập câu hỏi..."></textarea>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-500">Loại câu hỏi</label>
+                        <select class="form-select" name="questionType" id="questionTypeSelect" onchange="updateOptions(this.value)">
+                            <option value="SingleChoice">1 lựa chọn</option>
+                            <option value="MultipleChoice">Nhiều lựa chọn</option>
+                            <option value="TrueFalse">Đúng / Sai</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-500">Điểm</label>
+                        <input type="number" class="form-control" name="points" value="10" min="1" max="100" />
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <label class="form-label fw-500 mb-0">Các lựa chọn <span class="text-danger">*</span></label>
+                        <button type="button" class="btn btn-xs btn-outline-primary" id="addOptionBtn" onclick="addOption()">
+                            <i class="fa-solid fa-plus me-1"></i>Thêm lựa chọn
+                        </button>
+                    </div>
+                    <div class="text-xs text-muted mb-2"><i class="fa-solid fa-circle-info me-1"></i>Tích chọn ô bên trái để đánh dấu đáp án đúng.</div>
+                    <div id="optionsContainer">
+                        <!-- Prefilled for SingleChoice / TrueFalse -->
+                        <div class="option-row d-flex align-items-center gap-2 mb-2">
+                            <input type="checkbox" name="isCorrect" class="form-check-input mt-0 flex-shrink-0" style="width:18px;height:18px" />
+                            <span class="option-label-char fw-700 text-muted">A.</span>
+                            <input type="text" class="form-control form-control-sm" name="optionTexts" placeholder="Lựa chọn A" required />
+                        </div>
+                        <div class="option-row d-flex align-items-center gap-2 mb-2">
+                            <input type="checkbox" name="isCorrect" class="form-check-input mt-0 flex-shrink-0" style="width:18px;height:18px" />
+                            <span class="option-label-char fw-700 text-muted">B.</span>
+                            <input type="text" class="form-control form-control-sm" name="optionTexts" placeholder="Lựa chọn B" required />
+                        </div>
+                        <div class="option-row d-flex align-items-center gap-2 mb-2" id="optC">
+                            <input type="checkbox" name="isCorrect" class="form-check-input mt-0 flex-shrink-0" style="width:18px;height:18px" />
+                            <span class="option-label-char fw-700 text-muted">C.</span>
+                            <input type="text" class="form-control form-control-sm" name="optionTexts" placeholder="Lựa chọn C" />
+                        </div>
+                        <div class="option-row d-flex align-items-center gap-2 mb-2" id="optD">
+                            <input type="checkbox" name="isCorrect" class="form-check-input mt-0 flex-shrink-0" style="width:18px;height:18px" />
+                            <span class="option-label-char fw-700 text-muted">D.</span>
+                            <input type="text" class="form-control form-control-sm" name="optionTexts" placeholder="Lựa chọn D" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-save me-1"></i>Thêm câu hỏi</button>
+            </div>
+        </form>
+    </div></div>
+</div>
+
+@section Scripts {
+<script>
+const letters = ['A','B','C','D','E','F'];
+function updateOptions(type) {
+    const container = document.getElementById('optionsContainer');
+    const rows = container.querySelectorAll('.option-row');
+    const addBtn = document.getElementById('addOptionBtn');
+    if (type === 'TrueFalse') {
+        // Reset to 2 options: Đúng / Sai
+        rows.forEach((r, i) => {
+            r.style.display = i < 2 ? '' : 'none';
+            if (i === 0) r.querySelector('input[type=text]').value = 'Đúng';
+            if (i === 1) r.querySelector('input[type=text]').value = 'Sai';
+        });
+        addBtn.style.display = 'none';
+    } else {
+        rows.forEach((r, i) => r.style.display = '');
+        addBtn.style.display = '';
+        // clear TrueFalse prefill
+        rows.forEach(r => { const t = r.querySelector('input[type=text]'); if (t.value === 'Đúng' || t.value === 'Sai') t.value = ''; });
+    }
+}
+let optCount = 4;
+function addOption() {
+    if (optCount >= 6) return;
+    const container = document.getElementById('optionsContainer');
+    const div = document.createElement('div');
+    div.className = 'option-row d-flex align-items-center gap-2 mb-2';
+    div.innerHTML = `
+        <input type="checkbox" name="isCorrect" class="form-check-input mt-0 flex-shrink-0" style="width:18px;height:18px" />
+        <span class="option-label-char fw-700 text-muted">${letters[optCount]}.</span>
+        <input type="text" class="form-control form-control-sm" name="optionTexts" placeholder="Lựa chọn ${letters[optCount]}" />
+        <button type="button" class="btn btn-xs btn-outline-danger" onclick="this.closest('.option-row').remove(); optCount--;">✕</button>`;
+    container.appendChild(div);
+    optCount++;
+}
+</script>
+}

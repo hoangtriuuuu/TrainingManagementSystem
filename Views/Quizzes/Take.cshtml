@@ -1,0 +1,112 @@
+@model QuizTakeViewModel
+@{ ViewData["Title"] = "Làm bài - " + Model.Quiz.Title; }
+
+<div class="quiz-container">
+    <div class="quiz-header">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+                <div class="text-xs text-muted mb-1">@Model.Course.Title</div>
+                <h2 class="fw-700 mb-1" style="font-family:'Sora',sans-serif">@Model.Quiz.Title</h2>
+                <p class="text-muted text-sm mb-0">@Model.Quiz.Description</p>
+            </div>
+            <div class="text-end">
+                <div class="badge bg-warning text-dark mb-1">Lần thử @Model.AttemptNumber</div>
+                <div class="text-xs text-muted">Còn @Model.AttemptsLeft lần thử</div>
+            </div>
+        </div>
+        <div class="row g-3 text-center">
+            <div class="col-3">
+                <div class="text-xs text-muted">Số câu</div>
+                <div class="fw-700">@Model.Quiz.Questions.Count</div>
+            </div>
+            <div class="col-3">
+                <div class="text-xs text-muted">Thời gian</div>
+                <div class="fw-700" id="timer">@Model.Quiz.TimeLimitMinutes:00</div>
+            </div>
+            <div class="col-3">
+                <div class="text-xs text-muted">Điểm đạt</div>
+                <div class="fw-700">@Model.Quiz.PassScore%</div>
+            </div>
+            <div class="col-3">
+                <div class="text-xs text-muted">Tổng điểm</div>
+                <div class="fw-700">@Model.Quiz.Questions.Sum(q => q.Points)</div>
+            </div>
+        </div>
+    </div>
+
+    <form asp-controller="Quizzes" asp-action="Submit" method="post" id="quizForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="submissionId" value="@Model.Submission.Id" />
+        <input type="hidden" name="enrollmentId" value="@Model.EnrollmentId" />
+
+        @{ int qNum = 1; }
+        @foreach (var q in Model.Quiz.Questions.OrderBy(q => q.Order))
+        {
+            <div class="question-card">
+                <div class="d-flex gap-3 mb-3">
+                    <div class="question-number flex-shrink-0">@qNum</div>
+                    <div>
+                        <div class="fw-600 text-sm">@q.QuestionText</div>
+                        <div class="text-xs text-muted mt-1">
+                            @StatusHelper.QuestionTypeLabel(q.Type) · @q.Points điểm
+                        </div>
+                    </div>
+                </div>
+                <div class="ms-5">
+                    @foreach (var opt in q.Options)
+                    {
+                        <label class="option-label d-flex">
+                            @if (q.Type == QuestionType.SingleChoice || q.Type == QuestionType.TrueFalse)
+                            {
+                                <input type="radio" name="answers[@q.Id]" value="@opt.Id" class="d-none" required />
+                            }
+                            else
+                            {
+                                <input type="checkbox" name="answers[@q.Id]" value="@opt.Id" class="d-none" />
+                            }
+                            <span class="option-letter">@opt.OptionLabel.</span>
+                            <span class="text-sm">@opt.OptionText</span>
+                        </label>
+                    }
+                </div>
+            </div>
+            qNum++;
+        }
+
+        <div class="d-flex justify-content-between align-items-center mt-4">
+            <div class="text-sm text-muted">Kiểm tra lại trước khi nộp bài</div>
+            <button type="submit" class="btn btn-primary" data-confirm="Bạn có chắc muốn nộp bài?">
+                <i class="fa-solid fa-paper-plane me-2"></i>Nộp bài
+            </button>
+        </div>
+    </form>
+</div>
+@section Scripts {
+<script>
+// Timer countdown
+let minutes = @Model.Quiz.TimeLimitMinutes, seconds = 0;
+const timerEl = document.getElementById('timer');
+const interval = setInterval(() => {
+    if (seconds === 0) { if (minutes === 0) { clearInterval(interval); document.getElementById('quizForm').submit(); return; } minutes--; seconds = 59; } else seconds--;
+    timerEl.textContent = String(minutes).padStart(2,'0') + ':' + String(seconds).padStart(2,'0');
+    if (minutes < 5) timerEl.style.color = '#dc2626';
+}, 1000);
+
+// Radio/checkbox visual toggle
+document.querySelectorAll('.option-label input').forEach(inp => {
+    inp.addEventListener('change', function() {
+        const name = this.name;
+        if (this.type === 'radio') {
+            document.querySelectorAll(`input[name="${name}"]`).forEach(r => r.closest('.option-label').style.borderColor = '');
+        }
+        if (this.checked) {
+            this.closest('.option-label').style.borderColor = '#2563EB';
+            this.closest('.option-label').style.background = '#dbeafe';
+        } else {
+            this.closest('.option-label').style.borderColor = '';
+            this.closest('.option-label').style.background = '';
+        }
+    });
+});
+</script>
+}

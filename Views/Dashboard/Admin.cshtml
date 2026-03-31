@@ -1,0 +1,107 @@
+@model AdminDashboardViewModel
+@{ ViewData["Title"] = "Dashboard Quản trị"; }
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fa-solid fa-gauge me-2 text-primary"></i>Dashboard Quản trị viên</h1>
+        <p class="page-subtitle">Tổng quan hệ thống đào tạo · Cập nhật: @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="stat-card"><div class="stat-icon blue"><i class="fa-solid fa-users"></i></div><div><div class="stat-value">@Model.TotalUsers</div><div class="stat-label">Người dùng</div></div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-book"></i></div><div><div class="stat-value">@Model.TotalCourses</div><div class="stat-label">Khóa học</div></div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card"><div class="stat-icon amber"><i class="fa-solid fa-chalkboard-user"></i></div><div><div class="stat-value">@Model.TotalBatches</div><div class="stat-label">Lớp học</div></div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card"><div class="stat-icon purple"><i class="fa-solid fa-user-graduate"></i></div><div><div class="stat-value">@Model.TotalEnrollments</div><div class="stat-label">Đăng ký học</div></div></div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header d-flex align-items-center gap-2"><i class="fa-solid fa-chart-pie text-primary"></i>Phân bổ khóa học</div>
+            <div class="card-body">
+                @foreach (var kv in Model.CoursesByStatus)
+                {
+                    var (label, color) = kv.Key switch {
+                        "Draft" => ("Bản nháp", "secondary"),
+                        "PendingApproval" => ("Chờ duyệt", "warning"),
+                        "Approved" => ("Đã duyệt", "info"),
+                        "Published" => ("Đang hoạt động", "success"),
+                        "Archived" => ("Lưu trữ", "dark"),
+                        "Rejected" => ("Từ chối", "danger"),
+                        _ => (kv.Key, "secondary")
+                    };
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="badge bg-@color">@label</span>
+                        <span class="fw-600">@kv.Value</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header d-flex align-items-center gap-2"><i class="fa-solid fa-users text-primary"></i>Phân bổ đăng ký</div>
+            <div class="card-body">
+                @foreach (var kv in Model.EnrollmentsByStatus)
+                {
+                    var (label, color) = kv.Key switch {
+                        "Completed" => ("Hoàn thành", "success"),
+                        "InProgress" => ("Đang học", "primary"),
+                        "Failed" => ("Không đạt", "danger"),
+                        "PendingSupervisorApproval" => ("Chờ duyệt", "warning"),
+                        "Approved" => ("Đã duyệt", "info"),
+                        _ => (kv.Key, "secondary")
+                    };
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="badge bg-@color">@label</span>
+                        <span class="fw-600">@kv.Value</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header d-flex align-items-center gap-2"><i class="fa-solid fa-bolt text-primary"></i>Thao tác nhanh</div>
+            <div class="card-body d-flex flex-column gap-2">
+                <a asp-controller="Admin" asp-action="Users" class="btn btn-outline-primary btn-sm text-start"><i class="fa-solid fa-users me-2"></i>Quản lý người dùng</a>
+                <a asp-controller="Admin" asp-action="Departments" class="btn btn-outline-secondary btn-sm text-start"><i class="fa-solid fa-building me-2"></i>Quản lý phòng ban</a>
+                <a asp-controller="Approvals" asp-action="Index" class="btn btn-outline-warning btn-sm text-start"><i class="fa-solid fa-circle-check me-2"></i>Xem yêu cầu duyệt</a>
+                <a asp-controller="Reports" asp-action="Index" class="btn btn-outline-success btn-sm text-start"><i class="fa-solid fa-chart-bar me-2"></i>Báo cáo tổng quan</a>
+                <a asp-controller="Admin" asp-action="AuditLogs" class="btn btn-outline-dark btn-sm text-start"><i class="fa-solid fa-scroll me-2"></i>Audit Log hệ thống</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header d-flex align-items-center justify-content-between">
+        <span class="d-flex align-items-center gap-2"><i class="fa-solid fa-scroll text-primary"></i>Hoạt động gần đây</span>
+        <a asp-controller="Admin" asp-action="AuditLogs" class="btn btn-sm btn-outline-secondary">Xem tất cả</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead><tr><th>Thời gian</th><th>Người dùng</th><th>Hành động</th><th>Mô tả</th></tr></thead>
+            <tbody>
+                @foreach (var log in Model.RecentLogs)
+                {
+                    <tr>
+                        <td class="text-xs text-muted">@log.Timestamp.ToString("dd/MM HH:mm")</td>
+                        <td class="text-sm fw-500">@log.UserName</td>
+                        <td><code class="text-xs">@log.Action</code></td>
+                        <td class="text-sm">@log.Description</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
